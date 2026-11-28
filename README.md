@@ -1,0 +1,256 @@
+# AI Coding Interactive Tutor
+
+**An intelligent, adaptive web-based coding tutor powered by Claude AI**
+
+---
+
+## Overview
+
+An interactive learning platform that teaches web development fundamentals through hands-on coding challenges. Students write real code in a browser-based editor, receive instant automated feedback, and get personalized guidance from an AI tutor powered by Claude.
+
+### Key Features
+
+- **240 Progressive Challenges** across HTML, CSS, JavaScript, and Full Stack
+- **160 Enhanced Challenges** with progressive hints, multiple solutions, and real-world context
+- **AI Tutor Chat** — floating chat panel with suggested questions, collapsible sections, and expandable view
+- **Solution Unlocking** after 3 genuine attempts (encourages learning before viewing answers)
+- **Live Code Editor** with Monaco Editor and real-time preview sandbox
+- **Automated Testing** runs server-side via JSDOM
+- **AI Theme Variants** generates themed versions of challenges using Claude Haiku
+- **User Authentication** via Clerk
+
+---
+
+## Tech Stack
+
+- **Frontend**: Next.js 15, React 19, TypeScript, Tailwind CSS
+- **Editor**: Monaco Editor (VS Code's editor engine)
+- **AI**: Anthropic Claude (Haiku 4.5 for variants, configurable model for tutor)
+- **Auth**: Clerk
+- **Testing**: JSDOM (server-side DOM testing)
+- **Database**: PostgreSQL via Prisma (optional — local JSON files used by default)
+- **Deployment**: Vercel
+
+---
+
+## Quick Start
+
+### Prerequisites
+
+- Node.js 18+ and pnpm
+- Anthropic API key ([console.anthropic.com](https://console.anthropic.com/))
+- Clerk account ([clerk.com](https://clerk.com/))
+
+### Installation
+
+```bash
+git clone <your-repo-url>
+cd aict-main
+
+pnpm install
+
+cd apps/web
+cp .env.example .env.local
+```
+
+### Configuration
+
+Edit `apps/web/.env.local`:
+
+```bash
+# Required
+ANTHROPIC_API_KEY=sk-ant-api03-...
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_...
+CLERK_SECRET_KEY=sk_...
+
+# Optional: Claude model (defaults to claude-3-5-haiku-20241022)
+CLAUDE_MODEL=claude-3-5-haiku-20241022
+
+# Data source: "local" uses JSON files, "db" uses PostgreSQL
+TASKS_SOURCE=local
+
+# Required only if TASKS_SOURCE=db
+DATABASE_URL="postgresql://..."
+
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+```
+
+### Run
+
+```bash
+cd apps/web
+pnpm dev
+```
+
+Open [http://localhost:3000/learn](http://localhost:3000/learn) to start.
+
+---
+
+## Project Structure
+
+```
+aict-main/
+├── apps/web/
+│   ├── app/
+│   │   ├── api/
+│   │   │   ├── eval/              # Test execution (JSDOM)
+│   │   │   ├── tasks/             # Challenge loading
+│   │   │   ├── tutor/             # AI tutor chat
+│   │   │   ├── variants/          # AI theme generation
+│   │   │   ├── attempts/          # Attempt tracking
+│   │   │   ├── mastery/           # Mastery scoring
+│   │   │   └── v1/                # Extended AI API (streaming, RAG, grading)
+│   │   ├── components/
+│   │   │   ├── ChatPanel.tsx      # AI tutor chat interface
+│   │   │   ├── AITutorHelper.tsx  # Suggested questions panel
+│   │   │   ├── ChallengeDetails.tsx
+│   │   │   ├── CodeEditor.tsx     # Monaco editor wrapper
+│   │   │   ├── PreviewSandbox.tsx
+│   │   │   ├── SolutionModal.tsx
+│   │   │   └── TestPanel.tsx
+│   │   ├── learn/                 # Main learning page
+│   │   └── lib/                   # Utilities and helpers
+│   ├── data/
+│   │   ├── html_challenges_40.json
+│   │   ├── css_challenges_40.json
+│   │   ├── js_logic_challenges_40.json
+│   │   ├── full_web_challenges_40.json
+│   │   └── tasks.levels.json      # Merged challenges (used by the app)
+│   ├── scripts/                   # Challenge merge scripts
+│   └── prisma/                    # Schema and migrations
+└── scripts/                       # Root-level challenge generation/seeding
+```
+
+---
+
+## Features
+
+### AI Tutor Chat
+
+A floating chat panel available on every challenge. Features:
+
+- **Suggested questions** — collapsible pill that pre-fills common questions ("I'm stuck", "explain the concept", etc.) directly into the input field
+- **Expandable window** — toggle button resizes the panel from compact (`384×600px`) to large (`560px × 80vh`)
+- **Full context** — the tutor receives the current challenge, your code, test results, and available hints on every message
+
+### Solution Locking
+
+Solutions are locked until 3 run-tests attempts, shown with a progress indicator (`🔒 Solution 2/3`). This discourages students from skipping to answers before genuinely trying.
+
+### Progressive Hints
+
+Each enhanced challenge has 3 hint levels accessible from the Hints tab:
+- **Level 1**: General concept guidance
+- **Level 2**: More specific direction
+- **Level 3**: Near-complete solution
+
+### AI Theme Variants
+
+Click **"Generate AI Variant"** to get a themed rewrite of the current challenge (e.g., space theme, cooking theme) while keeping the same tests. Useful for varied practice.
+
+### Test Execution
+
+Tests run server-side at `/api/eval` using JSDOM — the client sends code, the server creates a virtual DOM and executes assertions, and results are returned. No untrusted code runs client-side.
+
+---
+
+## Development
+
+### Scripts
+
+```bash
+# From apps/web/
+pnpm dev          # Start development server (default port 3000)
+pnpm build        # Production build
+pnpm start        # Start production server
+pnpm lint         # ESLint
+pnpm type-check   # TypeScript check
+
+# From repo root
+pnpm gen:challenges   # Generate challenge data
+pnpm seed:challenges  # Seed database with challenges
+```
+
+### Updating Challenges
+
+Edit the source JSON files in `apps/web/data/`, then run the corresponding merge script:
+
+```bash
+cd apps/web
+node scripts/merge-html-challenges.js       # after editing html_challenges_40.json
+node scripts/merge-css-challenges.js        # after editing css_challenges_40.json
+node scripts/merge-js-challenges.js         # after editing js_logic_challenges_40.json
+node scripts/merge-fullstack-challenges.js  # after editing full_web_challenges_40.json
+```
+
+These update `tasks.levels.json`, which is what the app reads.
+
+### Using a Database
+
+```bash
+# Set TASKS_SOURCE=db in .env.local, then:
+npx prisma generate
+npx prisma migrate dev
+npx prisma db seed
+```
+
+---
+
+## Deployment (Vercel)
+
+Set these environment variables in your Vercel project:
+
+```
+ANTHROPIC_API_KEY
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
+CLERK_SECRET_KEY
+TASKS_SOURCE=local
+DATABASE_URL          # only if TASKS_SOURCE=db
+NEXT_PUBLIC_APP_URL
+```
+
+The build command is `pnpm vercel-build` (runs `prisma generate` then `next build`).
+
+---
+
+## Challenge Data Format
+
+```json
+{
+  "id": "html-001",
+  "title": "Headings 101",
+  "description": "Create a document with one <h1> and two <h2> elements...",
+  "difficulty": 1,
+  "category": "html",
+  "scaffold": {
+    "index.html": "...",
+    "style.css": "...",
+    "script.js": "..."
+  },
+  "tests": [
+    {
+      "id": "t1",
+      "description": "Has one h1 element",
+      "type": "dom",
+      "code": "const passed = []; ..."
+    }
+  ],
+  "hints": [
+    { "level": 1, "text": "Use <h1> for the main title..." },
+    { "level": 2, "text": "You need exactly one h1 and two h2." },
+    { "level": 3, "text": "<h1>My Page</h1><h2>Section 1</h2>..." }
+  ],
+  "solutions": [
+    {
+      "id": "minimal",
+      "files": { "index.html": "..." }
+    }
+  ]
+}
+```
+
+---
+
+## License
+
+MIT
