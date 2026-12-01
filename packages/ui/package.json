@@ -14,7 +14,10 @@
     "react": "^19.0.0"
   },
   "devDependencies": {
+    "@eslint/js": "^9",
     "@types/react": "^18.3.28",
-    "typescript": "^5.3.3"
+    "eslint": "^9",
+    "typescript": "^5.3.3",
+    "typescript-eslint": "^8"
   }
 }
