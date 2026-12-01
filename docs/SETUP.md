@@ -265,14 +265,15 @@ Opens Prisma Studio at http://localhost:5555
 
 ### Add Authentication
 
-Install Clerk or NextAuth:
+Authentication uses [Better Auth](https://www.better-auth.com/), configured in
+`apps/web/app/lib/auth-server.ts`. Set `DATABASE_URL`, `BETTER_AUTH_SECRET` and
+`BETTER_AUTH_URL` (see `apps/web/.env.example`), then create the auth tables:
 ```bash
-pnpm --filter @aict/web add @clerk/nextjs
-# or
-pnpm --filter @aict/web add next-auth
+pnpm db:push
 ```
 
-Follow their setup guides.
+GitHub and Google sign-in turn on when their `*_CLIENT_ID` and
+`*_CLIENT_SECRET` variables are set.
 
 ---
 

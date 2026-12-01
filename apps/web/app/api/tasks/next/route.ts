@@ -2,18 +2,18 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/server-db";
+import { getSessionUserId } from "@/lib/session";
 
 // POST /api/tasks/next - Get next recommended task
 export async function POST(req: NextRequest) {
   try {
-    const { userId, strategy = "just-right" } = await req.json();
+    const userId = await getSessionUserId(req);
 
     if (!userId) {
-      return NextResponse.json(
-        { error: "Missing userId" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    const { strategy = "just-right" } = await req.json();
 
     // Get user's progress
     const userProgress = await prisma.progress.findMany({

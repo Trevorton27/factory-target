@@ -1,12 +1,12 @@
 // apps/web/app/api/attempts/route.ts
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@clerk/nextjs/server';
+import { getSessionUserId } from '@/lib/session';
 import { prisma } from '@/lib/server-db';
 
 export async function POST(req: NextRequest) {
   try {
     // Get authenticated user
-    const { userId } = await auth();
+    const userId = await getSessionUserId(req);
 
     if (!userId) {
       return NextResponse.json(
@@ -77,7 +77,7 @@ export async function POST(req: NextRequest) {
 export async function GET(req: NextRequest) {
   try {
     // Get authenticated user
-    const { userId } = await auth();
+    const userId = await getSessionUserId(req);
 
     if (!userId) {
       return NextResponse.json(

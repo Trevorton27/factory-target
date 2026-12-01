@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { useUser } from "@clerk/nextjs";
+import { authClient } from "@/lib/auth-client";
 import { ChatPanel } from "../components/ChatPanel";
 import { CodeEditor } from "../components/CodeEditor";
 import { PreviewSandbox } from "../components/PreviewSandbox";
@@ -36,8 +36,9 @@ interface Task {
 }
 
 export default function LearnPage() {
-  // ---------- Clerk user ----------
-  const { user, isLoaded } = useUser();
+  // ---------- Signed-in user ----------
+  const { data: session } = authClient.useSession();
+  const user = session?.user;
 
   // ---------- Core state ----------
   const [currentTask, setCurrentTask] = useState<Task | null>(null);
@@ -118,7 +119,6 @@ export default function LearnPage() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            userId: user.id,
             tags: [currentTask.category],
             result: passed ? 'pass' : 'fail',
           }),
