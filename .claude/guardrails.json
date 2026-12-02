@@ -1,0 +1,33 @@
+{
+  "$comment": "Per-project settings for the engineering guardrail hooks. Edit this file, not the hook scripts. {files} / {file} are replaced with shell-quoted paths. Paths are repo-root relative; commands cd into the owning workspace package (pnpm monorepo: apps/web, packages/*).",
+  "maxCommitLines": 400,
+  "sourcePaths": ["apps/web/app/", "apps/web/middleware.ts", "packages/services/src/", "packages/ui/src/", "packages/database/src/"],
+  "testPaths": [],
+  "testFilePattern": "\\.(test|spec)\\.(ts|tsx|js|jsx|mjs)$",
+  "codeFilePattern": "\\.(ts|tsx|js|jsx|mjs)$",
+  "ignorePaths": [
+    "pnpm-lock.yaml",
+    "docs/",
+    ".claude/",
+    "apps/web/public/",
+    "apps/web/data/",
+    "apps/web/app/learn/web/",
+    "apps/web/app/learn/css/",
+    "apps/web/app/learn/html/",
+    "apps/web/app/learn/js/",
+    "prisma/migrations/"
+  ],
+  "protectedPaths": [],
+  "commands": {
+    "lintFile": "f={file}; case \"$f\" in apps/web/*) cd apps/web && npx --no-install eslint \"${f#apps/web/}\";; packages/ui/*) cd packages/ui && npx --no-install eslint \"${f#packages/ui/}\";; esac",
+    "relatedTests": "cd apps/web && set --; for f in {files}; do set -- \"$@\" \"../../$f\"; done; npx --no-install vitest related --run --reporter=dot \"$@\"",
+    "typecheck": "s=0; for d in apps/web packages/ui packages/services; do out=$(cd \"$d\" && npx --no-install tsc --noEmit --pretty false 2>&1) || s=1; [ -n \"$out\" ] && printf '%s\\n' \"$out\" | sed \"s|^|$d/|\"; done; exit $s",
+    "testFile": "f={file}; cd apps/web && npx --no-install vitest run \"${f#apps/web/}\"",
+    "allTests": "pnpm test",
+    "lint": "pnpm turbo run lint",
+    "evals": []
+  },
+  "evalPaths": [],
+  "stopHook": { "runTests": true, "runTypecheck": true, "requireTestChange": true },
+  "$tailored": "2026-12-02"
+}
