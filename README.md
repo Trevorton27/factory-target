@@ -17,7 +17,7 @@ An interactive learning platform that teaches web development fundamentals throu
 - **Live Code Editor** with Monaco Editor and real-time preview sandbox
 - **Automated Testing** runs server-side via JSDOM
 - **AI Theme Variants** generates themed versions of challenges using Claude Haiku
-- **User Authentication** via Clerk
+- **User Authentication** via Better Auth (email/password, GitHub, Google)
 
 ---
 
@@ -26,9 +26,9 @@ An interactive learning platform that teaches web development fundamentals throu
 - **Frontend**: Next.js 15, React 19, TypeScript, Tailwind CSS
 - **Editor**: Monaco Editor (VS Code's editor engine)
 - **AI**: Anthropic Claude (Haiku 4.5 for variants, configurable model for tutor)
-- **Auth**: Clerk
+- **Auth**: Better Auth (users and sessions stored in PostgreSQL)
 - **Testing**: JSDOM (server-side DOM testing)
-- **Database**: PostgreSQL via Prisma (optional — local JSON files used by default)
+- **Database**: PostgreSQL via Prisma (required for auth; tasks can still come from local JSON files)
 - **Deployment**: Vercel
 
 ---
@@ -39,7 +39,7 @@ An interactive learning platform that teaches web development fundamentals throu
 
 - Node.js 18+ and pnpm
 - Anthropic API key ([console.anthropic.com](https://console.anthropic.com/))
-- Clerk account ([clerk.com](https://clerk.com/))
+- PostgreSQL database (for users and sessions)
 
 ### Installation
 
@@ -60,8 +60,15 @@ Edit `apps/web/.env.local`:
 ```bash
 # Required
 ANTHROPIC_API_KEY=sk-ant-api03-...
-NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_...
-CLERK_SECRET_KEY=sk_...
+DATABASE_URL=postgresql://...
+BETTER_AUTH_SECRET=...        # openssl rand -base64 32
+BETTER_AUTH_URL=http://localhost:3000
+
+# Optional: OAuth sign-in (each provider is enabled only when both are set)
+GITHUB_CLIENT_ID=...
+GITHUB_CLIENT_SECRET=...
+GOOGLE_CLIENT_ID=...
+GOOGLE_CLIENT_SECRET=...
 
 # Optional: Claude model (defaults to claude-3-5-haiku-20241022)
 CLAUDE_MODEL=claude-3-5-haiku-20241022
@@ -202,10 +209,12 @@ Set these environment variables in your Vercel project:
 
 ```
 ANTHROPIC_API_KEY
-NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
-CLERK_SECRET_KEY
+BETTER_AUTH_SECRET
+BETTER_AUTH_URL       # production URL; previews use the request origin
+GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET   # optional
+GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET   # optional
 TASKS_SOURCE=local
-DATABASE_URL          # only if TASKS_SOURCE=db
+DATABASE_URL          # required (auth)
 NEXT_PUBLIC_APP_URL
 ```
 

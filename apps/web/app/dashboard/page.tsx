@@ -19,16 +19,13 @@ export default function DashboardPage() {
   const [progress, setProgress] = useState<ProgressData[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // TODO: Get actual user ID from auth
-  const userId = 'demo-user';
-
   useEffect(() => {
     loadProgress();
   }, []);
 
   const loadProgress = async () => {
     try {
-      const res = await fetch(`/api/mastery?userId=${userId}`);
+      const res = await fetch('/api/mastery');
       const data = await res.json();
       setProgress(data.progress || []);
     } catch (error) {

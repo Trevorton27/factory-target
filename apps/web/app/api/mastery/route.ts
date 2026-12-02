@@ -2,6 +2,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/server-db";
+import { getSessionUserId } from "@/lib/session";
 
 // Elo-style mastery scoring
 const K_FACTOR = 32; // How much each attempt affects score
@@ -20,11 +21,17 @@ function updateMasteryScore(currentScore: number, success: boolean): number {
 
 export async function POST(req: NextRequest) {
   try {
-    const { userId, tags, result } = await req.json();
+    const userId = await getSessionUserId(req);
 
-    if (!userId || !tags || !Array.isArray(tags) || !result) {
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { tags, result } = await req.json();
+
+    if (!tags || !Array.isArray(tags) || !result) {
       return NextResponse.json(
-        { error: "Missing required fields: userId, tags[], result" },
+        { error: "Missing required fields: tags[], result" },
         { status: 400 }
       );
     }
@@ -115,14 +122,10 @@ export async function POST(req: NextRequest) {
 // GET endpoint to fetch user's mastery scores
 export async function GET(req: NextRequest) {
   try {
-    const { searchParams } = new URL(req.url);
-    const userId = searchParams.get("userId");
+    const userId = await getSessionUserId(req);
 
     if (!userId) {
-      return NextResponse.json(
-        { error: "Missing userId parameter" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const progress = await prisma.progress.findMany({

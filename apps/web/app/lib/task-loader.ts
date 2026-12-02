@@ -54,15 +54,15 @@ export async function loadAllTasks(filters?: {
   }
 }
 
+// The server resolves the user from the session cookie
 export async function loadNextTask(
-  userId: string,
   strategy: 'just-right' | 'sequential' = 'just-right'
 ): Promise<Task | null> {
   try {
     const res = await fetch('/api/tasks/next', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId, strategy })
+      body: JSON.stringify({ strategy })
     });
     
     if (!res.ok) {
