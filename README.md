@@ -218,7 +218,7 @@ DATABASE_URL          # required (auth)
 NEXT_PUBLIC_APP_URL
 ```
 
-The build command is `pnpm vercel-build` (runs `prisma generate` then `next build`).
+The build command is set in `vercel.json` (`prisma generate`, then `next build` in `apps/web`).
 
 ---
 
