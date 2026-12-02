@@ -7,7 +7,6 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "vercel-build": "pnpm dlx prisma generate --schema prisma/schema.prisma && next build",
     "type-check": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest"
