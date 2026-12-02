@@ -1,0 +1,30 @@
+name: guardrails
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # needed to inspect every commit in the PR
+
+      # Version comes from package.json#packageManager
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Type checks import the generated Prisma client (schema lives in apps/web)
+      - run: pnpm --filter @aict/web exec prisma generate
+
+      - name: Lint, type check, tests and commit hygiene
+        run: node .claude/hooks/ci.mjs ${{ github.base_ref }}
