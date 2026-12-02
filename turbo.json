@@ -11,10 +11,15 @@
       "persistent": true
     },
     "lint": {
-      "dependsOn": ["^lint"]
+      "dependsOn": ["^lint"],
+      "tags": ["ci"]
     },
     "type-check": {
-      "dependsOn": ["^type-check"]
+      "dependsOn": ["^type-check"],
+      "tags": ["ci"]
+    },
+    "test": {
+      "tags": ["ci"]
     },
     "db:generate": {
       "cache": false
