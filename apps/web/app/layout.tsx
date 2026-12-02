@@ -50,10 +50,10 @@ export default function RootLayout({
           <nav className="bg-gradient-to-b from-light-header-start to-light-header-end dark:from-dark-850 dark:to-dark-850 border-b border-light-border dark:border-dark-700 shadow-subtle transition-colors relative">
             <div className="max-w-7xl mx-auto px-6 py-4">
               <div className="flex justify-between items-center">
-                <a href="/" className="flex items-center gap-2 text-xl font-bold text-text-light-heading dark:text-white transition-colors group">
+                <Link href="/" className="flex items-center gap-2 text-xl font-bold text-text-light-heading dark:text-white transition-colors group">
                   <span className="text-2xl group-hover:scale-110 transition-transform duration-150">🧠</span>
                   <span>AI Coding Tutor</span>
-                </a>
+                </Link>
                 <div className="flex gap-2 items-center">
                   {hasClerk ? (
                     <>
