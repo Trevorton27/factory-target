@@ -1,8 +1,5 @@
-import Anthropic from "@anthropic-ai/sdk";
 import { prisma } from "@/lib/server-db";
-
-const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! });
-const MODEL = process.env.MODEL_FAST || "claude-3-haiku-20240307";
+import { getAnthropic, MODELS } from "@/lib/ai";
 
 const SYS = `あなたは課題作成AIです。同じ学習目標を保ちつつ、文言や識別子を小さく変えた別バージョンを作成します。
 制約:
@@ -30,8 +27,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     starter: ch.starter, tests: ch.tests, paramsSchema: ch.paramsSchema, difficulty
   });
 
+  const anthropic = await getAnthropic();
   const res = await anthropic.messages.create({
-    model: MODEL, max_tokens: 700,
+    // Live replies measured 773-1193 output tokens (up to 594 thinking); 700 truncated every one.
+    model: MODELS.fast, max_tokens: 3000, output_config: { effort: "low" },
     system: SYS,
     messages: [{ role: "user", content: user }]
   });

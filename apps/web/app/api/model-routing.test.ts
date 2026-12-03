@@ -11,7 +11,24 @@ vi.mock('@/lib/ai', async (importOriginal) => ({
   getAnthropic,
 }));
 
+const findUnique = vi.fn();
+vi.mock('@/lib/server-db', () => ({ prisma: { challenge: { findUnique } } }));
+
 const variants = await import('./variants/route');
+const hint = await import('./v1/challenges/[slug]/hint/route');
+const tryAgain = await import('./v1/challenges/[slug]/try-again/route');
+const tutor = await import('./tutor/route');
+
+const challenge = {
+  title: 'Headings 101',
+  objective: 'Use h1 and h2',
+  passCriteria: 'one h1, two h2',
+  starter: { html: '<h1></h1>' },
+  tests: [{ id: 't1' }],
+  paramsSchema: null,
+  hintTemplates: [{ level: 1, text: 'Look at heading tags' }],
+};
+const slug = { params: Promise.resolve({ slug: 'headings-101' }) };
 
 const post = (path: string, body: unknown) =>
   new NextRequest(`http://localhost${path}`, {
@@ -25,6 +42,39 @@ const textReply = (text: string) => ({ content: [{ type: 'text', text }] });
 beforeEach(() => {
   create.mockReset();
   getAnthropic.mockClear();
+  findUnique.mockReset().mockResolvedValue(challenge);
+});
+
+// Live replies at effort low with the cap lifted (2026-12-03, 3 runs each):
+// hint 299-320 output tokens, try-again 773-1193 (up to 594 thinking), tutor 291-399.
+describe('fast routes go through the gateway client with low effort', () => {
+  it.each([
+    ['hint', () => hint.POST(new Request('http://localhost/x', { method: 'POST', body: JSON.stringify({ files: { html: '<h1>Hi</h1>' }, lastTestResult: { passed: false }, level: 1 }) }), slug), 640],
+    ['try-again', () => tryAgain.POST(new Request('http://localhost/x', { method: 'POST', body: JSON.stringify({}) }), slug), 2400],
+    ['tutor', () => tutor.POST(post('/api/tutor', { userText: "I'm stuck", context: { task: { id: 'html-001' } } })), 800],
+  ])('%s uses vmc/tutor-fast, effort low, no temperature, and room for measured replies', async (_name, call, minTokens) => {
+    create.mockResolvedValue(textReply('{"ui_messages":[{"type":"assistant","text":"ok"}]}'));
+
+    const res = await call();
+
+    expect(res.status).toBe(200);
+    expect(getAnthropic).toHaveBeenCalledTimes(1);
+    const body = create.mock.calls[0][0];
+    expect(body.model).toBe('vmc/tutor-fast');
+    expect(body.output_config).toEqual({ effort: 'low' });
+    expect(body).not.toHaveProperty('temperature');
+    expect(body.max_tokens).toBeGreaterThanOrEqual(minTokens);
+  });
+
+  it('hint reads the answer from text blocks after a thinking block', async () => {
+    create.mockResolvedValue({
+      content: [{ type: 'thinking', thinking: '', signature: 's' }, { type: 'text', text: 'h1 と h2 を確認しましょう' }],
+    });
+
+    const res = await hint.POST(new Request('http://localhost/x', { method: 'POST', body: JSON.stringify({ level: 1 }) }), slug);
+
+    expect((await res.json()).hintText).toBe('h1 と h2 を確認しましょう');
+  });
 });
 
 describe('POST /api/variants', () => {

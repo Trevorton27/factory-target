@@ -1,8 +1,5 @@
-import Anthropic from "@anthropic-ai/sdk";
 import { prisma } from "@/lib/server-db";
-
-const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! });
-const MODEL = process.env.MODEL_FAST || "claude-3-haiku-20240307"; // Haiku 4.5 slot
+import { getAnthropic, MODELS } from "@/lib/ai";
 
 const SYS = `あなたは初学者向けWeb開発の講師AIです。常に日本語（丁寧体）で回答します。
 目的: 学習者が自分で解けるように【段階的ヒント】を提示してください。正解コードは出しません。
@@ -37,8 +34,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     `制約: 完成コードは出さない。タグ名や属性名レベルの示唆に留める。`
   ].join("\n\n");
 
+  const anthropic = await getAnthropic();
   const res = await anthropic.messages.create({
-    model: MODEL, max_tokens: 350,
+    // Live replies measured 299-320 output tokens; the fast model may also think first.
+    model: MODELS.fast, max_tokens: 1000, output_config: { effort: "low" },
     system: SYS,
     messages: [{ role: "user", content: user }]
   });

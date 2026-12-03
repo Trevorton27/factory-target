@@ -1,10 +1,6 @@
 // apps/web/app/api/tutor/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import Anthropic from "@anthropic-ai/sdk";
-
-const anthropic = new Anthropic({
-  apiKey: process.env.ANTHROPIC_API_KEY
-});
+import { getAnthropic, MODELS } from "@/lib/ai";
 
 // Master prompt - adapt from your design doc
 const MASTER_PROMPT = `You are an AI coding tutor helping students learn web development through hands-on practice.
@@ -84,9 +80,11 @@ export async function POST(req: NextRequest) {
     const userMessage = `Context:\n${contextStr}\n\nStudent message: ${userText}`;
 
     // Call Claude
+    const anthropic = await getAnthropic();
     const message = await anthropic.messages.create({
-      model: "claude-haiku-4-5-20251001",
+      model: MODELS.fast,
       max_tokens: 4096,
+      output_config: { effort: "low" },
       system: MASTER_PROMPT,
       messages: [
         {
