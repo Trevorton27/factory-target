@@ -14,7 +14,13 @@ vi.mock('@/lib/ai', async (importOriginal) => ({
 const findUnique = vi.fn();
 vi.mock('@/lib/server-db', () => ({ prisma: { challenge: { findUnique } } }));
 
+// verifyServiceToken reads TUTOR_SERVICE_TOKENS when @/lib/auth loads, so set it before importing routes.
+process.env.TUTOR_SERVICE_TOKENS = 'test-service-token';
+
 const variants = await import('./variants/route');
+const grade = await import('./v1/tools/grade_submission/route');
+const quiz = await import('./v1/tools/make_quiz/route');
+const chat = await import('./v1/chat.stream/route');
 const hint = await import('./v1/challenges/[slug]/hint/route');
 const tryAgain = await import('./v1/challenges/[slug]/try-again/route');
 const tutor = await import('./tutor/route');
@@ -224,5 +230,64 @@ describe('POST /api/variants', () => {
     expect((await res.json()).variant).toMatchObject({ theme: 'original' });
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('max_tokens'));
     warn.mockRestore();
+  });
+});
+
+const servicePost = (path: string, body: unknown) =>
+  new NextRequest(`http://localhost${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-LMS-Service-Token': 'test-service-token' },
+    body: JSON.stringify(body),
+  });
+
+// Live replies at Sonnet 5.5's default effort with the cap lifted (2026-12-03, 3 runs each):
+// grade_submission 758-896 output tokens, make_quiz 1304-1622, chat.stream 1414-1525.
+describe('smart routes go through the gateway client', () => {
+  it.each([
+    ['grade_submission', () => grade.POST(servicePost('/api/v1/tools/grade_submission', { rubricId: 'r1', code: '<h1>x</h1>', rubricText: 'h1' })), 1800, 'grading'],
+    ['make_quiz', () => quiz.POST(servicePost('/api/v1/tools/make_quiz', { topic: 'HTML見出し' })), 3250, 'quiz'],
+  ])('%s uses vmc/tutor-smart with room for measured replies', async (_name, call, minTokens, key) => {
+    create.mockResolvedValue({
+      content: [{ type: 'thinking', thinking: '', signature: 's' }, { type: 'text', text: '採点結果です' }],
+    });
+
+    const res = await call();
+
+    expect(res.status).toBe(200);
+    expect(getAnthropic).toHaveBeenCalledTimes(1);
+    const body = create.mock.calls[0][0];
+    expect(body.model).toBe('vmc/tutor-smart');
+    expect(body.max_tokens).toBeGreaterThanOrEqual(minTokens);
+    expect(body).not.toHaveProperty('temperature');
+    expect((await res.json())[key]).toBe('採点結果です');
+  });
+
+  it('chat.stream streams token events then done, on vmc/tutor-smart with room for measured replies', async () => {
+    const handlers: Record<string, (arg?: unknown) => Promise<void> | void> = {};
+    const stream = vi.fn(() => {
+      const s = {
+        on(event: string, fn: (arg?: unknown) => Promise<void> | void) { handlers[event] = fn; return s; },
+        async finalMessage() {
+          await handlers.text?.('こんにちは');
+          await handlers.text?.('、h2です');
+          await handlers.message?.({ content: [{ type: 'text', text: 'こんにちは、h2です' }] });
+          await handlers.end?.();
+          return {};
+        },
+      };
+      return s;
+    });
+    getAnthropic.mockResolvedValueOnce({ messages: { create, stream } } as never);
+
+    const res = await chat.POST(servicePost('/api/v1/chat.stream', { studentId: 's1', courseId: 'c1', message: 'h2とh3の違いは？' }));
+    const body = await res.text();
+
+    expect(res.headers.get('Content-Type')).toBe('text/event-stream');
+    expect(stream).toHaveBeenCalledTimes(1);
+    const params = (stream.mock.calls[0] as unknown[])[0] as { model: string; max_tokens: number };
+    expect(params.model).toBe('vmc/tutor-smart');
+    expect(params.max_tokens).toBeGreaterThanOrEqual(3050);
+    expect(body).toContain('event: token\ndata: {"text":"こんにちは"}');
+    expect(body.indexOf('event: done')).toBeGreaterThan(body.lastIndexOf('event: token'));
   });
 });
