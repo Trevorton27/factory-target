@@ -46,7 +46,10 @@ export async function generateVariantForTask(opts: {
 
   const msg = await anthropic.messages.create({
     model,
-    max_tokens: 700,
+    // A ceiling, not a cost: the fast model thinks before answering, and complete
+    // replies at low effort measured 785-846 tokens, so 700 truncated every one.
+    max_tokens: 4000,
+    output_config: { effort: "low" },
     system: sys,
     messages: [{
       role: "user",

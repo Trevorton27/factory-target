@@ -42,6 +42,21 @@ describe('POST /api/variants', () => {
     expect((await res.json()).variant).toMatchObject({ seed: 's1', theme: 'space', title: 'Space heading' });
   });
 
+  // Haiku 5.5 thinks by default and spent 331-700 of the 700 max_tokens on it
+  // in live calls, truncating the JSON. Low effort keeps thinking short.
+  it('asks the fast model for low effort and sends no sampling parameters', async () => {
+    create.mockResolvedValue(textReply(JSON.stringify({ theme: 'space', title: 't', description: 'd' })));
+
+    await variants.POST(post('/api/variants', { task_id: 'html-001', seed: 's4' }));
+
+    const body = create.mock.calls[0][0];
+    expect(body.output_config).toEqual({ effort: 'low' });
+    expect(body).not.toHaveProperty('temperature');
+    // Complete live replies at low effort measured 785-846 output tokens
+    // (230-301 of them thinking); keep at least 2x that as headroom.
+    expect(body.max_tokens).toBeGreaterThanOrEqual(2000);
+  });
+
   // Regression: Haiku 5.5 always thinks, so the reply starts with a thinking
   // block (empty text when display is omitted) and the answer follows it.
   // Shape captured from a live vmc/tutor-fast call on 2026-12-03.

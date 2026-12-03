@@ -38,7 +38,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   ].join("\n\n");
 
   const res = await anthropic.messages.create({
-    model: MODEL, max_tokens: 350, temperature: 0.3,
+    model: MODEL, max_tokens: 350,
     system: SYS,
     messages: [{ role: "user", content: user }]
   });
