@@ -43,6 +43,7 @@ When this plan is done:
 15. **SDK upgrade.** `apps/web` depends on `@anthropic-ai/sdk@^1.16.0`, installed with `pnpm`. `pnpm turbo run type-check` passes for `apps/web` and `packages/services`.
 16. **Effort on fast routes.** Every `vmc/tutor-fast` call sends `output_config: { effort: "low" }`. Smart calls send no `effort` and keep the model default.
 17. **Structured variant output.** The `variants` model call sends `output_config.format` with a JSON schema (every object `additionalProperties: false`). The model returns `scaffold_overrides` as an array of `{ filename, content }`, which the service converts back to the filename-to-content map, so `/api/variants`' response shape is unchanged.
+18. **Structured try-again output.** The `try-again` model call sends `output_config.format` with a schema of `title` and `starter` (`html`, `css`, `js`) only. The response always keeps the challenge's original `tests` and `objective`/`passCriteria`; non-empty starter files from the model replace the originals, empty ones keep them.
 
 ## Out of scope
 - **Prompts.** Rewriting any prompt text.
@@ -139,6 +140,7 @@ All four ids were confirmed in the live Gateway catalog on 2026-12-03 with `list
 - [x] 2. **SDK upgrade.** Bump `@anthropic-ai/sdk` to `^1.16.0` with `pnpm`, fix type errors, set `effort: "low"` on the `variants` call, and repeat the Preview call. (AC 15, part of 16)
 - [x] 2b. **Structured output for variants.** JSON schema on the `variants` call, array-to-map conversion for `scaffold_overrides`, prompt text updated to match. Live Preview call. (AC 17)
 - [x] 3. **Remaining fast routes.** `hint`, `try-again` and `tutor` move to `getAnthropic()` and `MODELS.fast`, drop `temperature`, and send `effort: "low"`. Route tests added. (AC 4, 8, 16)
+- [ ] 3b. **Structured output for try-again.** Schema of title and starter only, original tests kept, prompt updated to match. (AC 18)
 - [ ] 4. **Smart routes and router.** `router.ts`, `grade_submission`, `make_quiz` and `chat.stream` move over. Router, route and streaming tests added. (AC 5, 6, 10)
 - [ ] 5. **Guard test** for the old env vars and stray clients. (AC 9)
 - [ ] 6. **Full check and smart Preview call.** Full turbo run, then the smart Preview call that you run, then a Gateway usage check. (AC 11, 13)
@@ -165,3 +167,4 @@ All four ids were confirmed in the live Gateway catalog on 2026-12-03 with `list
 - 2026-12-03: Gateway metrics attribute all of this project's OIDC traffic, Preview included, to `environment: production` with an empty `deploymentId` (the 403 row came from a Preview-only call). The metrics can't separate Preview from local scratch calls; per-call evidence comes from the response and `x-vercel-id` instead.
 - 2026-12-03: Slice 3 (`a05b9ac`): `hint`, `try-again` and `tutor` use `getAnthropic()`, `MODELS.fast` and effort `low`. `max_tokens` from live measurements at effort low (3 runs each, cap lifted): hint 299-320 output tokens (350 -> 1000), try-again 773-1193 with up to 594 thinking (700 -> 3000; 700 truncated every reply), tutor 291-399 (4096 kept). No Preview call for these: they need a signed-in app session and seeded challenges; AC 12-13 cover the Preview checks.
 - 2026-12-03: Open: `try-again` replies were wrapped in ```json fences 3 of 3 times, so `JSON.parse` fails and the route returns the original challenge unchanged. Its `tests` field is free-form ("array of test definitions interpreted by /api/eval"), so a strict schema can't describe it as-is. Decision needed from Trevor.
+- 2026-12-03: Trevor chose option 1 for `try-again`: the model rewrites only the title and starter files under a strict schema; the original `tests` are always kept. Matches `variant.ts`'s "tests remain untouched" design and protects `/api/eval` from model-written tests in an unknown format. Behaviour change: `try-again` no longer generates new tests (in practice none were getting through, since every Haiku 5.5 reply failed `JSON.parse`). Prompt change; no evals configured.

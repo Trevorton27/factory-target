@@ -61,9 +61,48 @@ describe('fast routes go through the gateway client with low effort', () => {
     expect(getAnthropic).toHaveBeenCalledTimes(1);
     const body = create.mock.calls[0][0];
     expect(body.model).toBe('vmc/tutor-fast');
-    expect(body.output_config).toEqual({ effort: 'low' });
+    expect(body.output_config.effort).toBe('low');
     expect(body).not.toHaveProperty('temperature');
     expect(body.max_tokens).toBeGreaterThanOrEqual(minTokens);
+  });
+
+  // Live try-again replies were ```json-fenced 3 of 3 times, so JSON.parse failed.
+  it('try-again constrains the reply to title and starter with a strict schema', async () => {
+    create.mockResolvedValue(textReply('{"title":"t","starter":{"html":"","css":"","js":""}}'));
+
+    await tryAgain.POST(new Request('http://localhost/x', { method: 'POST', body: JSON.stringify({}) }), slug);
+
+    const format = create.mock.calls[0][0].output_config.format;
+    expect(format.type).toBe('json_schema');
+    expect(format.schema).toMatchObject({ type: 'object', additionalProperties: false, required: ['title', 'starter'] });
+    expect(format.schema.properties).not.toHaveProperty('tests');
+    expect(format.schema.properties.starter).toMatchObject({ additionalProperties: false, required: ['html', 'css', 'js'] });
+  });
+
+  it('try-again keeps the original tests and replaces only non-empty starter files', async () => {
+    create.mockResolvedValue({
+      content: [
+        { type: 'thinking', thinking: '', signature: 's' },
+        { type: 'text', text: JSON.stringify({ title: 'Headings 101 (Variant)', starter: { html: '<h1>Ship log</h1>', css: '', js: '' } }) },
+      ],
+    });
+
+    const res = await tryAgain.POST(new Request('http://localhost/x', { method: 'POST', body: JSON.stringify({}) }), slug);
+    const json = await res.json();
+
+    expect(json.title).toBe('Headings 101 (Variant)');
+    expect(json.tests).toEqual(challenge.tests);
+    expect(json.starter).toEqual({ html: '<h1>Ship log</h1>' });
+    expect(json.objective).toBe(challenge.objective);
+  });
+
+  it('try-again keeps an original starter file the model left empty, even an empty one', async () => {
+    findUnique.mockResolvedValue({ ...challenge, starter: { html: '<h1></h1>', css: '' } });
+    create.mockResolvedValue(textReply(JSON.stringify({ title: 'V', starter: { html: '<h1>Log</h1>', css: '', js: '' } })));
+
+    const res = await tryAgain.POST(new Request('http://localhost/x', { method: 'POST', body: JSON.stringify({}) }), slug);
+
+    expect((await res.json()).starter).toEqual({ html: '<h1>Log</h1>', css: '' });
   });
 
   it('hint reads the answer from text blocks after a thinking block', async () => {
