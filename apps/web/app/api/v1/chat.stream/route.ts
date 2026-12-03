@@ -1,14 +1,13 @@
 // apps/web/app/api/v1/chat.stream/route.ts
 import { NextRequest } from "next/server";
-import Anthropic from "@anthropic-ai/sdk";
 import { sseHeaders, writeSSE } from "@/lib/sse";
 import { verifyServiceToken } from "@/lib/auth";
 import { AGENT_DEFAULT } from "../../../../config/agent";
 import { chooseModel } from "@/lib/router";
 import { ensureJapaneseOrThrow } from "@/lib/validator";
 import { searchKnowledge } from "@/lib/rag";
+import { getAnthropic } from "@/lib/ai";
 
-const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! });
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
@@ -28,9 +27,11 @@ export async function POST(req: NextRequest) {
         const ctxText  = toCitations(ctxSnips);
 
         const model = chooseModel("code");
-        const resp = await anthropic.messages.stream({
+        const anthropic = await getAnthropic();
+        const resp = anthropic.messages.stream({
           model,
-          max_tokens: 1024,
+          // Live replies measured 1414-1525 output tokens; 1024 cut off every one.
+          max_tokens: 3200,
           system: sys,
           messages: [{ role: "user", content: `${ctxText}\n\n${userMsg}\n\n※日本語で回答してください。` }]
         });

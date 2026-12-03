@@ -190,7 +190,7 @@ vercel deploy
 **Environment Variables:**
 - Set in Vercel dashboard
 - DATABASE_URL points to hosted Postgres
-- ANTHROPIC_API_KEY added as secret
+- No model key: AI Gateway authenticates the deployment by OIDC (see AI_GATEWAY.md)
 
 ## Monitoring
 

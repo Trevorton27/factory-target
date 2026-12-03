@@ -25,7 +25,7 @@ An interactive learning platform that teaches web development fundamentals throu
 
 - **Frontend**: Next.js 15, React 19, TypeScript, Tailwind CSS
 - **Editor**: Monaco Editor (VS Code's editor engine)
-- **AI**: Anthropic Claude (Haiku 4.5 for variants, configurable model for tutor)
+- **AI**: Claude through Vercel AI Gateway virtual models (`vmc/tutor-fast`, `vmc/tutor-smart`); see [docs/AI_GATEWAY.md](docs/AI_GATEWAY.md)
 - **Auth**: Better Auth (users and sessions stored in PostgreSQL)
 - **Testing**: JSDOM (server-side DOM testing)
 - **Database**: PostgreSQL via Prisma (required for auth; tasks can still come from local JSON files)
@@ -38,7 +38,7 @@ An interactive learning platform that teaches web development fundamentals throu
 ### Prerequisites
 
 - Node.js 18+ and pnpm
-- Anthropic API key ([console.anthropic.com](https://console.anthropic.com/))
+- Vercel CLI, logged in (`vercel login`) and linked to the project (`vercel link`), or an AI Gateway API key
 - PostgreSQL database (for users and sessions)
 
 ### Installation
@@ -59,7 +59,6 @@ Edit `apps/web/.env.local`:
 
 ```bash
 # Required
-ANTHROPIC_API_KEY=sk-ant-api03-...
 DATABASE_URL=postgresql://...
 BETTER_AUTH_SECRET=...        # openssl rand -base64 32
 BETTER_AUTH_URL=http://localhost:3000
@@ -70,8 +69,9 @@ GITHUB_CLIENT_SECRET=...
 GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
 
-# Optional: Claude model (defaults to claude-3-5-haiku-20241022)
-CLAUDE_MODEL=claude-3-5-haiku-20241022
+# Optional: AI Gateway API key. Leave unset to authenticate with your
+# Vercel CLI login (OIDC). Models are chosen in the Gateway, not here.
+# AI_GATEWAY_API_KEY=...
 
 # Data source: "local" uses JSON files, "db" uses PostgreSQL
 TASKS_SOURCE=local
@@ -205,10 +205,11 @@ npx prisma db seed
 
 ## Deployment (Vercel)
 
-Set these environment variables in your Vercel project:
+Set these environment variables in your Vercel project. Model calls need none:
+deployments authenticate to AI Gateway with their OIDC token (see
+[docs/AI_GATEWAY.md](docs/AI_GATEWAY.md)).
 
 ```
-ANTHROPIC_API_KEY
 BETTER_AUTH_SECRET
 BETTER_AUTH_URL       # production URL; previews use the request origin
 GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET   # optional

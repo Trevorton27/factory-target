@@ -1,5 +1,7 @@
 # Deployment Guide
 
+> **Superseded for model calls (2026-12-03).** The app no longer uses `ANTHROPIC_API_KEY` or any model env var. Deployments call Claude through AI Gateway with their OIDC token, so don't add an Anthropic key to Vercel. See [AI_GATEWAY.md](./AI_GATEWAY.md). Other sections of this page are unchanged.
+
 ## Database Setup
 
 ### ⚠️ CRITICAL: Use Separate Databases

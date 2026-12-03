@@ -1,6 +1,6 @@
 // apps/web/app/api/variants/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import Anthropic from "@anthropic-ai/sdk";
+import { getAnthropic, MODELS } from "@/lib/ai";
 import path from "path";
 import { promises as fs } from "fs";
 
@@ -141,12 +141,12 @@ export async function POST(req: NextRequest) {
     const task = await loadLocalTaskById(task_id);
     if (!task) return NextResponse.json({ error: "task not found" }, { status: 404 });
 
-    const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+    const anthropic = await getAnthropic();
     const spec = await generateVariantForTask({
       task,
       seed: seed || Math.random().toString(36).slice(2),
       anthropic,
-      model: process.env.CLAUDE_MODEL || "claude-3-5-haiku-20241022"
+      model: MODELS.fast
     });
 
     // Apply scaffold overrides in-memory for client to load

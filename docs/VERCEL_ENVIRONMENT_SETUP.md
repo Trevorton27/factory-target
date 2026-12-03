@@ -1,5 +1,7 @@
 # Vercel Environment Setup Guide
 
+> **Superseded for model calls (2026-12-03).** The app no longer uses `ANTHROPIC_API_KEY` or any model env var. Deployments call Claude through AI Gateway with their OIDC token, so don't add an Anthropic key to Vercel. See [AI_GATEWAY.md](./AI_GATEWAY.md). Other sections of this page are unchanged.
+
 ## 🎯 One Project, Multiple Environments
 
 This guide shows you how to set up **Production**, **Preview**, and **Development** environments within a single Vercel project.
@@ -476,7 +478,7 @@ Before going to production:
 
 - [ ] Created 3 separate Neon databases
 - [ ] Added DATABASE_URL for all 3 environments
-- [ ] Added ANTHROPIC_API_KEY for all 3 environments
+- [ ] Model calls: no env var needed; `tutor-fast` and `tutor-smart` virtual models exist in AI Gateway
 - [ ] Generated unique NEXTAUTH_SECRET for each
 - [ ] Set NEXTAUTH_URL correctly for each
 - [ ] Tested preview deployment

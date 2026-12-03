@@ -63,8 +63,10 @@ cp apps/web/.env.example apps/web/.env.local
 
 Edit `apps/web/.env.local`:
 ```bash
-# Required
-ANTHROPIC_API_KEY="sk-ant-api-..." # Get from https://console.anthropic.com
+# Model calls: no key needed if you've run `vercel login` and `vercel link`
+# (the app uses an OIDC token). Otherwise set an AI Gateway API key.
+# See docs/AI_GATEWAY.md.
+# AI_GATEWAY_API_KEY="..."
 
 # Database
 DATABASE_URL="postgresql://user:password@localhost:5432/aict"
@@ -204,7 +206,7 @@ createdb aict
 Check server logs in terminal where `pnpm dev` is running.
 
 Common issues:
-- Missing `ANTHROPIC_API_KEY` in .env.local
+- Model calls fail with 401/403: run `vercel login` and `vercel link`, or set `AI_GATEWAY_API_KEY` (see `docs/AI_GATEWAY.md`)
 - Prisma client not generated: `pnpm db:generate`
 - JSDOM not installed: `pnpm --filter @aict/web add jsdom @types/jsdom`
 
@@ -334,7 +336,8 @@ scripts/
 
 Set in your hosting platform (Vercel, Railway, etc.):
 ```bash
-ANTHROPIC_API_KEY=sk-ant-...
+# No model key on Vercel: deployments use their OIDC token for AI Gateway.
+# Elsewhere, set AI_GATEWAY_API_KEY. See docs/AI_GATEWAY.md.
 DATABASE_URL=postgresql://...
 NEXTAUTH_SECRET=...
 NEXTAUTH_URL=https://yourdomain.com
