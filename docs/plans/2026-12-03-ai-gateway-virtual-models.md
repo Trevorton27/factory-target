@@ -1,0 +1,152 @@
+---
+title: Route model calls through AI Gateway virtual models
+status: active   # draft → active → done
+owner: Trevor
+created: 2026-12-03
+---
+
+# Route model calls through AI Gateway virtual models
+
+## Problem and outcome
+Today seven call sites each build their own `Anthropic` client with `ANTHROPIC_API_KEY`. They pick models from three env vars (`MODEL_FAST`, `MODEL_SMART`, `CLAUDE_MODEL`) or a hardcoded id, and several fallback ids are retired or malformed (`claude-3-haiku-20240307`, `claude-3-5-sonnet-202410`, `claude-3-5-haiku-20241022`). Changing a model means changing an env var and redeploying.
+
+When this plan is done:
+- Every model call goes to AI Gateway (`https://ai-gateway.vercel.sh`) through one shared module and uses one of two fixed aliases, `vmc/tutor-fast` or `vmc/tutor-smart`.
+- The real model behind each alias is changed in the Gateway, with no env change and no redeploy.
+- On Vercel the app authenticates with the deployment's OIDC token, so it needs no Anthropic key.
+
+## Acceptance criteria
+1. **Shared module.** `apps/web/app/lib/ai.ts` exports:
+   - `MODELS = { fast: "vmc/tutor-fast", smart: "vmc/tutor-smart" }`
+   - `GATEWAY_BASE_URL = "https://ai-gateway.vercel.sh"`
+   - `getAnthropic()`, which returns a client whose `baseURL` is `GATEWAY_BASE_URL`.
+2. **Auth with a key.** Given `AI_GATEWAY_API_KEY` is set, `getAnthropic()` returns a client with `apiKey` set to that value and `authToken` set to `null`.
+3. **Auth without a key.** Given `AI_GATEWAY_API_KEY` is unset:
+   - `getAnthropic()` calls `getVercelOidcToken()` on every call and returns a client with `authToken` set to that token, sent as `Authorization: Bearer`.
+   - `apiKey` is `null`, even when `ANTHROPIC_API_KEY` is still present in the environment. The SDK would otherwise read that variable by default.
+   - If no token can be obtained, the error propagates; it is not swallowed.
+4. **Fast routes.** `hint`, `try-again`, `tutor` and `variants` call the model with `model: "vmc/tutor-fast"`, using the client from `getAnthropic()`.
+5. **Smart routes.** `grade_submission`, `make_quiz` and `chat.stream` call the model with `model: "vmc/tutor-smart"`.
+6. **Router.** `chooseModel("small")` returns `MODELS.fast`. `chooseModel("code" | "grading" | "quiz")` returns `MODELS.smart`.
+7. **Variant service.** `generateVariantForTask` requires `model` (the type no longer allows it to be omitted) and reads no env var. The `/api/variants` route passes `MODELS.fast`.
+8. **No temperature.** No model call sends `temperature`. Haiku 5.5 and Sonnet 5.5 return a 400 for non-default sampling values (see Risks).
+9. **Guard test against old code.** A test fails if any `.ts`, `.tsx` or `.js` file under `apps/web/app`, `apps/web/middleware.ts` or `packages/*/src` (tests excluded):
+   - reads `ANTHROPIC_API_KEY`, `MODEL_FAST`, `MODEL_SMART` or `CLAUDE_MODEL`, or
+   - contains `new Anthropic(` outside `app/lib/ai.ts`.
+10. **Streaming.** `chat.stream` still emits SSE `token` events, then a `done` event, when the stream yields text.
+11. **Checks.** `pnpm turbo run type-check test lint` passes.
+12. **Preview, fast alias.** On the PR's Preview deployment, one `/api/variants` call succeeds (HTTP 200 with a `variant` object), and Gateway usage shows the request under `vmc/tutor-fast`.
+13. **Preview, smart alias.** On the same Preview, one `make_quiz` call succeeds (HTTP 200 with a non-empty `quiz`), and Gateway usage shows it under `vmc/tutor-smart`.
+14. **Switching without redeploy.**
+    - After `vercel ai-gateway virtual-models update tutor-fast --model <other>`, a repeat `/api/variants` call on the same deployment, with no redeploy, is reported under the new underlying model.
+    - The alias is then switched back, and `inspect` shows the original model.
+15. **SDK upgrade.** `apps/web` depends on `@anthropic-ai/sdk@^1.16.0`, installed with `pnpm`. `pnpm turbo run type-check` passes for `apps/web` and `packages/services`.
+16. **Effort on fast routes.** Every `vmc/tutor-fast` call sends `output_config: { effort: "low" }`. Smart calls send no `effort` and keep the model default.
+
+## Out of scope
+- **Prompts.** Rewriting any prompt text.
+- **Auth gaps.** Adding auth to `hint`, `try-again` or `tutor`, which have no session check in the handler today. Noted for a follow-up.
+- **`ensureJapaneseOrThrow`.** The empty `catch {}` in `chat.stream` around this check predates this work and is not touched.
+- **Env cleanup.** Removing env vars from the Vercel project. That is step 8 of the brief and runs only after you say go, one variable at a time.
+- **Other AI SDKs.** Switching to the AI SDK (`ai` package) or any other client.
+
+## Design
+**New: `apps/web/app/lib/ai.ts`**
+```ts
+import Anthropic from "@anthropic-ai/sdk";
+import { getVercelOidcToken } from "@vercel/oidc";
+
+export const GATEWAY_BASE_URL = "https://ai-gateway.vercel.sh";
+export const MODELS = { fast: "vmc/tutor-fast", smart: "vmc/tutor-smart" } as const;
+export type ModelTier = keyof typeof MODELS;
+
+/** A Gateway client for the current request. Call it per request: the OIDC token rotates in under an hour. */
+export async function getAnthropic(): Promise<Anthropic> {
+  const key = process.env.AI_GATEWAY_API_KEY;
+  if (key) return new Anthropic({ baseURL: GATEWAY_BASE_URL, apiKey: key, authToken: null });
+  return new Anthropic({ baseURL: GATEWAY_BASE_URL, apiKey: null, authToken: await getVercelOidcToken() });
+}
+```
+- **Per-request client, not one shared client.** The brief asked for one module-level client using `process.env.VERCEL_OIDC_TOKEN`. Vercel's docs say that variable is set only at build time and by `vercel env pull`. At runtime the token arrives in the `x-vercel-oidc-token` request header and rotates in under an hour, so it must be read per request with `getVercelOidcToken()`. Building an `Anthropic` client is cheap: it opens no connection.
+- **New dependency.** Adds `@vercel/oidc` to `apps/web` through `pnpm add`, not a hand-edited lockfile.
+- **Bearer for OIDC, `x-api-key` for keys.** The Gateway's Anthropic page says OIDC tokens go in `Authorization: Bearer`, and that `Authorization` wins if both headers are sent. The SDK's `authToken` option sends `Authorization: Bearer`.
+
+**Changed files:**
+| File | Change |
+|---|---|
+| `app/lib/router.ts` | `chooseModel` returns `MODELS.fast` or `MODELS.smart`. Same signature, no env reads. |
+| `app/api/v1/challenges/[slug]/hint/route.ts` | `await getAnthropic()` in the handler. `MODELS.fast`. Drop `temperature`. |
+| `app/api/v1/challenges/[slug]/try-again/route.ts` | Same as `hint`. |
+| `app/api/tutor/route.ts` | Same; replaces the hardcoded `claude-haiku-4-5-20251001`. |
+| `app/api/variants/route.ts` | `getAnthropic()`, passes `model: MODELS.fast`. |
+| `packages/services/src/variant.ts` | `model: string` becomes required. `CLAUDE_MODEL` and the retired fallback are removed. |
+| `app/api/v1/tools/grade_submission/route.ts` | `getAnthropic()`, `MODELS.smart`. |
+| `app/api/v1/tools/make_quiz/route.ts` | `getAnthropic()`, `MODELS.smart`. |
+| `app/api/v1/chat.stream/route.ts` | `getAnthropic()` before the stream starts; model from `chooseModel("code")`. |
+| `apps/web/.env.example` | Document `AI_GATEWAY_API_KEY`; remove the four old vars. Blocked by the `.env*` deny rule: I hand you the exact lines. |
+| `README` / docs | Local-dev note: set `AI_GATEWAY_API_KEY`, or `vercel env pull` for an OIDC token. |
+
+**Gateway configuration (outside the repo):**
+| Alias | Primary model | Fallback (`--config '{"models":[...]}'`) |
+|---|---|---|
+| `tutor-fast` | `anthropic/claude-haiku-5.5` | `anthropic/claude-haiku-4.5` |
+| `tutor-smart` | `anthropic/claude-sonnet-5.5` | `anthropic/claude-sonnet-5` |
+
+All four ids were confirmed in the live Gateway catalog on 2026-12-03 with `list_ai_gateway_models`.
+
+**CLAUDE.md boundaries that apply:**
+- `app/lib/auth.ts` (LMS service-token check) is untouched.
+- No `userId` is read from request bodies.
+- The lockfile changes only through `pnpm`.
+
+## Risks and unknowns
+| Risk | How we'll check it |
+|---|---|
+| SDK `0.32.1` (2024) works against the Gateway's `/v1/messages` with `authToken` and a `vmc/` id | Slice 1 ships the module and one route, then makes a live call on a Preview before the other routes move. |
+| SDK 1.x sends `anthropic-version: 2026-10-21`; the Gateway docs don't say whether they accept it | Slice 2 repeats the slice 1 Preview call after the bump, so the SDK is the only new variable. |
+| SDK 0.x to 1.x breaking changes beyond `temperature` | Read the TypeScript section of https://platform.claude.com/docs/en/api/migration-2026-10-21 before the bump; `tsc` across `apps/web` and `packages/services`. |
+| Haiku 5.5 and Sonnet 5.5 return a 400 on non-default `temperature` | AC 8 removes it. The Preview calls confirm. |
+| Haiku 5.5 has thinking on by default. With `max_tokens: 350` (hint), thinking could crowd out the answer. | AC 16 sets `effort: "low"` on fast routes. Check `stop_reason` and response length on the Preview; if still truncated, raise `max_tokens` and log it. |
+| `@vercel/oidc` reads the request context inside Next.js route handlers on Fluid compute | The Preview call in slice 1. |
+| Smart-alias Preview calls need `X-LMS-Service-Token`, a secret I must not read | You run the `make_quiz` curl yourself with `! curl ...`, using your own shell variable. I give you the exact command. |
+| No evals are configured (`commands.evals: []`, `docs/evals/baseline.md` is empty), but `workflow.md` requires evals for model changes | `eval-gate` will report "could not run". The Preview smoke checks are the only quality signal. Noted in the PR. |
+| Gateway usage may report the underlying model rather than the `vmc/` id | Read `get_ai_gateway_usage` after the Preview calls, and record what it actually shows. |
+
+## Test plan
+| Criterion | Test file | What it asserts |
+|---|---|---|
+| 1, 2, 3 | `apps/web/app/lib/ai.test.ts` | Client `baseURL`, `apiKey` and `authToken` for the key path and the OIDC path (`@vercel/oidc` mocked); `ANTHROPIC_API_KEY` is ignored; a token error is rethrown; `MODELS` values. |
+| 4, 8 | `apps/web/app/api/model-routing.test.ts` | Each fast route calls `messages.create` with `vmc/tutor-fast` and without `temperature` (`@/lib/ai` and Prisma mocked). |
+| 5, 8 | same file | Each smart route calls with `vmc/tutor-smart` and without `temperature`. |
+| 6 | `apps/web/app/lib/router.test.ts` | `chooseModel` mapping. |
+| 7 | `apps/web/app/api/model-routing.test.ts` | `/api/variants` passes `model: "vmc/tutor-fast"` to the client. The required `model` is enforced by `tsc`. |
+| 9 | `apps/web/app/lib/no-legacy-model-env.test.ts` | Scans source files and fails, naming the file, on any forbidden env read or a `new Anthropic(` outside `ai.ts`. |
+| 10 | `apps/web/app/api/model-routing.test.ts` | `chat.stream` with a fake stream emits `token` and then `done` SSE events, with model `vmc/tutor-smart`. |
+| 11 | n/a | `pnpm turbo run type-check test lint` output pasted into the PR. |
+| 15 | n/a | `pnpm turbo run type-check` output; `apps/web/package.json` version. |
+| 16 | `apps/web/app/api/model-routing.test.ts` | Fast calls include `output_config.effort === "low"`; smart calls have no `output_config`. |
+| 12–14 | n/a (manual) | Commands and outputs recorded in the PR body. |
+
+**Eval impact:** No evals are configured. The models move from the env-configured models (values unknown to me) to Haiku 5.5 and Sonnet 5.5. `eval-gate` is expected to report "could not run: no evals configured".
+
+## Tasks
+- [ ] 1. **Spike plus shared module (riskiest first).**
+  - Create the `tutor-fast` and `tutor-smart` virtual models with the CLI and check them with `inspect`.
+  - Add `@vercel/oidc`, `app/lib/ai.ts` and `ai.test.ts`.
+  - Move `/api/variants` and `variant.ts` onto it.
+  - Push a draft PR and make one live `/api/variants` call on the Preview. (AC 1–3, 7, part of 4, 12)
+- [ ] 2. **SDK upgrade.** Bump `@anthropic-ai/sdk` to `^1.16.0` with `pnpm`, fix type errors, set `effort: "low"` on the `variants` call, and repeat the Preview call. (AC 15, part of 16)
+- [ ] 3. **Remaining fast routes.** `hint`, `try-again` and `tutor` move to `getAnthropic()` and `MODELS.fast`, drop `temperature`, and send `effort: "low"`. Route tests added. (AC 4, 8, 16)
+- [ ] 4. **Smart routes and router.** `router.ts`, `grade_submission`, `make_quiz` and `chat.stream` move over. Router, route and streaming tests added. (AC 5, 6, 10)
+- [ ] 5. **Guard test** for the old env vars and stray clients. (AC 9)
+- [ ] 6. **Full check and smart Preview call.** Full turbo run, then the smart Preview call that you run, then a Gateway usage check. (AC 11, 13)
+- [ ] 7. **Switching proof.** Switch `tutor-fast` to `anthropic/claude-haiku-4.5`, repeat the call, read usage, switch back. (AC 14)
+- [ ] 8. **Docs.** Local-dev docs and the `.env.example` lines (handed to you). Mark the PR ready for review. Env cleanup waits for your go.
+
+## Decisions log
+- 2026-12-03: Models are `anthropic/claude-haiku-5.5` (fast) and `anthropic/claude-sonnet-5.5` (smart), with fallbacks `anthropic/claude-haiku-4.5` and `anthropic/claude-sonnet-5`. They are the current Haiku and Sonnet in the Gateway catalog. Approved by Trevor.
+- 2026-12-03: Auth uses a per-request `getAnthropic()` with `@vercel/oidc`, not one module-level client on `process.env.VERCEL_OIDC_TOKEN`. Vercel docs say the runtime token is in the `x-vercel-oidc-token` header and rotates in under an hour. `AI_GATEWAY_API_KEY` wins when set, which covers local dev. Approved by Trevor.
+- 2026-12-03: Branch `ai-gateway-virtual-models` is cut from `origin/main`. The guardrails kit, PR #6, is already merged.
+- 2026-12-03: Upgrade `@anthropic-ai/sdk` from `0.32.1` to `^1.16.0` in this PR, as its own slice after the spike. Reasons: 1.x sends API version `2026-10-21`, whose main breaking change (no `temperature`) we already make; it types `thinking` and `effort`, which Haiku 5.5 needs; it avoids touching every route twice. Approved by Trevor.
+- 2026-12-03: Fast-route calls send `effort: "low"` to keep Haiku 5.5's default thinking from crowding out short answers. Model-settings change with no evals to run against (none configured).
+- 2026-12-03: Plan approved; status set to active.
