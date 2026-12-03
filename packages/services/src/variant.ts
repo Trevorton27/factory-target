@@ -19,10 +19,10 @@ export async function generateVariantForTask(opts: {
   task: Task;
   seed: string;
   anthropic: Anthropic;
-  model?: string;
+  /** Model id, chosen by the caller (an AI Gateway alias such as vmc/tutor-fast). */
+  model: string;
 }): Promise<VariantSpec> {
-  const { task, seed, anthropic } = opts;
-  const model = opts.model || process.env.CLAUDE_MODEL || "claude-3-5-haiku-20241022";
+  const { task, seed, anthropic, model } = opts;
 
   const sys = `You rewrite web dev coding challenges without changing their testable requirements.
 - Keep HTML/CSS/JS objectives identical.
