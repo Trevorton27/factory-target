@@ -41,4 +41,40 @@ describe('POST /api/variants', () => {
     expect(create.mock.calls[0][0]).toMatchObject({ model: 'vmc/tutor-fast' });
     expect((await res.json()).variant).toMatchObject({ seed: 's1', theme: 'space', title: 'Space heading' });
   });
+
+  // Regression: Haiku 5.5 always thinks, so the reply starts with a thinking
+  // block (empty text when display is omitted) and the answer follows it.
+  // Shape captured from a live vmc/tutor-fast call on 2026-12-03.
+  it('reads the answer from the text block that follows a thinking block', async () => {
+    create.mockResolvedValue({
+      stop_reason: 'end_turn',
+      content: [
+        { type: 'thinking', thinking: '', signature: 'sig' },
+        { type: 'text', text: JSON.stringify({ theme: 'mars', title: 'Greenhouse Logbook', description: 'd' }) },
+      ],
+    });
+
+    const res = await variants.POST(post('/api/variants', { task_id: 'html-001', seed: 's2' }));
+
+    expect(res.status).toBe(200);
+    expect((await res.json()).variant).toMatchObject({ theme: 'mars', title: 'Greenhouse Logbook' });
+  });
+
+  it('falls back to the original task and logs a warning when the reply was cut off at max_tokens', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    create.mockResolvedValue({
+      stop_reason: 'max_tokens',
+      content: [
+        { type: 'thinking', thinking: '', signature: 'sig' },
+        { type: 'text', text: '{"theme": "mars", "title": "Greenhouse Logbook", "descr' },
+      ],
+    });
+
+    const res = await variants.POST(post('/api/variants', { task_id: 'html-001', seed: 's3' }));
+
+    expect(res.status).toBe(200);
+    expect((await res.json()).variant).toMatchObject({ theme: 'original' });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('max_tokens'));
+    warn.mockRestore();
+  });
 });

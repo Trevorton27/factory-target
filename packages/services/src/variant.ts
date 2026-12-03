@@ -57,20 +57,30 @@ export async function generateVariantForTask(opts: {
     }]
   });
 
-  const text = msg.content?.[0]?.type === "text" ? msg.content[0].text : "";
+  // Models that think return a thinking block before the answer, so read every
+  // text block rather than content[0].
+  const text = msg.content
+    .flatMap((block) => (block.type === "text" ? [block.text] : []))
+    .join("");
+  // Fallback: return minimal pass-through variant
+  const passThrough: VariantSpec = {
+    seed,
+    theme: "original",
+    title: task.title,
+    description: task.description,
+    scaffold_overrides: {},
+    additional_hints: []
+  };
+  // A reply cut off at max_tokens is incomplete JSON; say so instead of failing silently.
+  if (msg.stop_reason === "max_tokens") {
+    console.warn(`generateVariantForTask: reply for ${task.id} stopped at max_tokens; returning the original task`);
+    return passThrough;
+  }
   let parsed: any = null;
   try {
     parsed = JSON.parse(text);
   } catch {
-    // Fallback: return minimal pass-through variant
-    return {
-      seed,
-      theme: "original",
-      title: task.title,
-      description: task.description,
-      scaffold_overrides: {},
-      additional_hints: []
-    };
+    return passThrough;
   }
 
   // Defensive shaping
