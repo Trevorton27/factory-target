@@ -8,6 +8,16 @@
 
 An interactive learning platform that teaches web development fundamentals through hands-on coding challenges. Students write real code in a browser-based editor, receive instant automated feedback, and get personalized guidance from an AI tutor powered by Claude.
 
+### Part of the Vercel software factory demo
+
+This repo is the target repository (`FACTORY_REPO`) for the **eve software factory** in the sibling project [`eve-software-factory-template`](../eve-software-factory-template) (Foreman). The factory takes an issue, plans it, implements it in a sandbox, pushes a `factory/<id>` branch here, and opens a draft PR. Its reviewer judges the pushed branch, Vercel CI and the Preview deployment; a person marks the PR ready and merges.
+
+What that means for this repo:
+
+- **Commands the factory runs** are recorded in [`CLAUDE.md`](CLAUDE.md) (install, full suite, single test file).
+- **The same guardrails apply to agents and people:** see [Engineering workflow](#engineering-workflow).
+- **`main` is protected:** every change lands through a PR with one approving review. No agent merges.
+
 ### Key Features
 
 - **240 Progressive Challenges** across HTML, CSS, JavaScript, and Full Stack
@@ -16,8 +26,10 @@ An interactive learning platform that teaches web development fundamentals throu
 - **Solution Unlocking** after 3 genuine attempts (encourages learning before viewing answers)
 - **Live Code Editor** with Monaco Editor and real-time preview sandbox
 - **Automated Testing** runs server-side via JSDOM
-- **AI Theme Variants** generates themed versions of challenges using Claude Haiku
+- **AI Theme Variants** generates themed versions of challenges, with replies held to a strict JSON schema
 - **User Authentication** via Better Auth (email/password, GitHub, Google)
+- **Model calls through Vercel AI Gateway** using two virtual models, `vmc/tutor-fast` and `vmc/tutor-smart`. The model behind each alias can be changed in the Gateway in about a minute, without a code change or redeploy
+- **No Anthropic key in the app:** deployments authenticate to the Gateway with their Vercel OIDC token, and the Anthropic key is stored in the Gateway (BYOK)
 
 ---
 
@@ -37,7 +49,7 @@ An interactive learning platform that teaches web development fundamentals throu
 
 ### Prerequisites
 
-- Node.js 18+ and pnpm
+- Node.js 24 and pnpm 9.15
 - Vercel CLI, logged in (`vercel login`) and linked to the project (`vercel link`), or an AI Gateway API key
 - PostgreSQL database (for users and sessions)
 
@@ -155,6 +167,19 @@ Each enhanced challenge has 3 hint levels accessible from the Hints tab:
 
 Click **"Generate AI Variant"** to get a themed rewrite of the current challenge (e.g., space theme, cooking theme) while keeping the same tests. Useful for varied practice.
 
+The model's reply is constrained by a strict JSON schema, so it always parses. The **Try again** variant (`/api/v1/challenges/[slug]/try-again`) works the same way: the model rewrites only the title and starter code, and the challenge's own tests are always kept, so grading stays deterministic.
+
+### Model routing (AI Gateway)
+
+Every Claude call goes through `apps/web/app/lib/ai.ts`. It's the only place a client is built, and it uses one of two aliases:
+
+| Alias | Used by | Current model (fallback) |
+|---|---|---|
+| `vmc/tutor-fast` | hints, try-again, tutor chat, variants (low effort) | Claude Haiku 5.5 (Haiku 4.5) |
+| `vmc/tutor-smart` | grading, quizzes, streaming chat | Claude Sonnet 5.5 (Sonnet 5) |
+
+To switch a model, run `vercel ai-gateway virtual-models update <alias> --model <id>`. No env vars, no redeploy. Setup, auth and usage queries are in [docs/AI_GATEWAY.md](docs/AI_GATEWAY.md).
+
 ### Test Execution
 
 Tests run server-side at `/api/eval` using JSDOM — the client sends code, the server creates a virtual DOM and executes assertions, and results are returned. No untrusted code runs client-side.
@@ -200,6 +225,26 @@ npx prisma generate
 npx prisma migrate dev
 npx prisma db seed
 ```
+
+---
+
+## Engineering workflow
+
+Every change, by a person or an agent, follows [`.claude/workflow.md`](.claude/workflow.md). Hooks in `.claude/settings.json` and the `guardrails` GitHub Action enforce part of it.
+
+1. **Spec:** non-trivial work starts with a plan in `docs/plans/` that has testable acceptance criteria. Example: [`2026-12-03-ai-gateway-virtual-models.md`](docs/plans/2026-12-03-ai-gateway-virtual-models.md).
+2. **TDD, one slice at a time:** write a failing test first, then the minimal change, then a small commit.
+3. **Debug by hypothesis:** reproduce, then confirm one root cause, then add a regression test.
+4. **Independent review:** fresh-context `code-reviewer` and `test-auditor` agents (`.claude/agents/`).
+5. **Ship:** run the full checks, map every criterion to a test, and write a PR description with evidence.
+
+The same tasks Vercel CI runs:
+
+```bash
+pnpm turbo run type-check test lint
+```
+
+A guard test (`apps/web/app/lib/no-legacy-model-config.test.ts`) fails the build if any code reads an Anthropic key or a model env var, or builds its own Claude client.
 
 ---
 
