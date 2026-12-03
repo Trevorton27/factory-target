@@ -130,7 +130,7 @@ All four ids were confirmed in the live Gateway catalog on 2026-12-03 with `list
 **Eval impact:** No evals are configured. The models move from the env-configured models (values unknown to me) to Haiku 5.5 and Sonnet 5.5. `eval-gate` is expected to report "could not run: no evals configured".
 
 ## Tasks
-- [ ] 1. **Spike plus shared module (riskiest first).**
+- [x] 1. **Spike plus shared module (riskiest first).**
   - Create the `tutor-fast` and `tutor-smart` virtual models with the CLI and check them with `inspect`.
   - Add `@vercel/oidc`, `app/lib/ai.ts` and `ai.test.ts`.
   - Move `/api/variants` and `variant.ts` onto it.
@@ -150,3 +150,7 @@ All four ids were confirmed in the live Gateway catalog on 2026-12-03 with `list
 - 2026-12-03: Upgrade `@anthropic-ai/sdk` from `0.32.1` to `^1.16.0` in this PR, as its own slice after the spike. Reasons: 1.x sends API version `2026-10-21`, whose main breaking change (no `temperature`) we already make; it types `thinking` and `effort`, which Haiku 5.5 needs; it avoids touching every route twice. Approved by Trevor.
 - 2026-12-03: Fast-route calls send `effort: "low"` to keep Haiku 5.5's default thinking from crowding out short answers. Model-settings change with no evals to run against (none configured).
 - 2026-12-03: Plan approved; status set to active.
+- 2026-12-03: AI Gateway's free tier serves no Anthropic model (`RestrictedModelsError`, `x-vercel-id kix1::iad1::kcx4v-1796259448576-8e8ac06d2e8c`). Trevor added a card, then stored an Anthropic key as a BYOK credential in the team's AI Gateway settings. The app still sends only the OIDC token and a `vmc/` id; no Anthropic key is read by app code.
+- 2026-12-03: Slice 1 verified on Preview `dpl_BxMwD9TsYGBtKji9hT2Fz7Rxbr7p`. `vercel metrics` (by virtualModelSlug, aiModel, isByok, httpStatus, authMethod, last 2h) shows `tutor-fast` → `anthropic/claude-haiku-5.5`, `byok`, HTTP 200, `oidc`, 2 requests, 436 output tokens. The earlier free-tier refusal shows as `tutor-fast` → `anthropic/claude-haiku-4.5`, `not-byok`, 403, so the alias's fallback ran.
+- 2026-12-03: Open defect found in slice 1: both 200 responses came back as the `theme: "original"` pass-through, meaning `generateVariantForTask` could not parse the model's reply as JSON even though the model returned ~218 output tokens per call. Root cause not yet confirmed; to be handled with `/debug` before or within slice 2.
+- 2026-12-03: `get_ai_gateway_usage` (MCP) returns 403 for this team; usage is read with `vercel metrics ... --data` instead.
