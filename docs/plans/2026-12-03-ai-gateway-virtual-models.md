@@ -42,6 +42,7 @@ When this plan is done:
     - The alias is then switched back, and `inspect` shows the original model.
 15. **SDK upgrade.** `apps/web` depends on `@anthropic-ai/sdk@^1.16.0`, installed with `pnpm`. `pnpm turbo run type-check` passes for `apps/web` and `packages/services`.
 16. **Effort on fast routes.** Every `vmc/tutor-fast` call sends `output_config: { effort: "low" }`. Smart calls send no `effort` and keep the model default.
+17. **Structured variant output.** The `variants` model call sends `output_config.format` with a JSON schema (every object `additionalProperties: false`). The model returns `scaffold_overrides` as an array of `{ filename, content }`, which the service converts back to the filename-to-content map, so `/api/variants`' response shape is unchanged.
 
 ## Out of scope
 - **Prompts.** Rewriting any prompt text.
@@ -136,6 +137,7 @@ All four ids were confirmed in the live Gateway catalog on 2026-12-03 with `list
   - Move `/api/variants` and `variant.ts` onto it.
   - Push a draft PR and make one live `/api/variants` call on the Preview. (AC 1–3, 7, part of 4, 12)
 - [x] 2. **SDK upgrade.** Bump `@anthropic-ai/sdk` to `^1.16.0` with `pnpm`, fix type errors, set `effort: "low"` on the `variants` call, and repeat the Preview call. (AC 15, part of 16)
+- [ ] 2b. **Structured output for variants.** JSON schema on the `variants` call, array-to-map conversion for `scaffold_overrides`, prompt text updated to match. Live Preview call. (AC 17)
 - [ ] 3. **Remaining fast routes.** `hint`, `try-again` and `tutor` move to `getAnthropic()` and `MODELS.fast`, drop `temperature`, and send `effort: "low"`. Route tests added. (AC 4, 8, 16)
 - [ ] 4. **Smart routes and router.** `router.ts`, `grade_submission`, `make_quiz` and `chat.stream` move over. Router, route and streaming tests added. (AC 5, 6, 10)
 - [ ] 5. **Guard test** for the old env vars and stray clients. (AC 9)
@@ -158,3 +160,4 @@ All four ids were confirmed in the live Gateway catalog on 2026-12-03 with `list
 - 2026-12-03: Slice 2 (`e2fc3cc`): SDK 0.32.1 to 1.16.0. The 1.x types have no `temperature`, so removing it from `hint`, `try-again` and `tutor` moved from slice 3 into slice 2 to keep the build green.
 - 2026-12-03: Variant generation `max_tokens` raised from 700 to 4000. With effort `low`, complete live replies measured 785-846 output tokens (230-417 thinking); 700 truncated every one. `max_tokens` is a ceiling, not spend. Model-settings change; no evals configured.
 - 2026-12-03: Preview `dpl_AJif1Sbu93gWSqjwFiqAv4kbcFXS` on SDK 1.16: two `/api/variants` calls returned 200; one produced a real variant ("Deep-Space Mission Logbook"), one fell back to `original` with no `max_tokens` warning in the runtime logs, i.e. a JSON parse failure. Code fences were seen in 1 of 4 earlier live replies. Proposed fix: structured outputs (`output_config.format`) for the JSON routes, pending a check that the Gateway supports it.
+- 2026-12-03: Added slice 2b (AC 17) after a Preview reply failed `JSON.parse` without a `max_tokens` stop. Scratch check: `output_config.format` through AI Gateway on `vmc/tutor-fast` returned clean, schema-shaped JSON 3 of 3 times (676-821 tokens, `end_turn`). `try-again` stays on plain JSON for now: its `tests` field is free-form and can't be described with `additionalProperties: false`.
