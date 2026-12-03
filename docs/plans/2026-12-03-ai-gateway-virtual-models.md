@@ -135,7 +135,7 @@ All four ids were confirmed in the live Gateway catalog on 2026-12-03 with `list
   - Add `@vercel/oidc`, `app/lib/ai.ts` and `ai.test.ts`.
   - Move `/api/variants` and `variant.ts` onto it.
   - Push a draft PR and make one live `/api/variants` call on the Preview. (AC 1–3, 7, part of 4, 12)
-- [ ] 2. **SDK upgrade.** Bump `@anthropic-ai/sdk` to `^1.16.0` with `pnpm`, fix type errors, set `effort: "low"` on the `variants` call, and repeat the Preview call. (AC 15, part of 16)
+- [x] 2. **SDK upgrade.** Bump `@anthropic-ai/sdk` to `^1.16.0` with `pnpm`, fix type errors, set `effort: "low"` on the `variants` call, and repeat the Preview call. (AC 15, part of 16)
 - [ ] 3. **Remaining fast routes.** `hint`, `try-again` and `tutor` move to `getAnthropic()` and `MODELS.fast`, drop `temperature`, and send `effort: "low"`. Route tests added. (AC 4, 8, 16)
 - [ ] 4. **Smart routes and router.** `router.ts`, `grade_submission`, `make_quiz` and `chat.stream` move over. Router, route and streaming tests added. (AC 5, 6, 10)
 - [ ] 5. **Guard test** for the old env vars and stray clients. (AC 9)
@@ -154,3 +154,7 @@ All four ids were confirmed in the live Gateway catalog on 2026-12-03 with `list
 - 2026-12-03: Slice 1 verified on Preview `dpl_BxMwD9TsYGBtKji9hT2Fz7Rxbr7p`. `vercel metrics` (by virtualModelSlug, aiModel, isByok, httpStatus, authMethod, last 2h) shows `tutor-fast` → `anthropic/claude-haiku-5.5`, `byok`, HTTP 200, `oidc`, 2 requests, 436 output tokens. The earlier free-tier refusal shows as `tutor-fast` → `anthropic/claude-haiku-4.5`, `not-byok`, 403, so the alias's fallback ran.
 - 2026-12-03: Open defect found in slice 1: both 200 responses came back as the `theme: "original"` pass-through, meaning `generateVariantForTask` could not parse the model's reply as JSON even though the model returned ~218 output tokens per call. Root cause not yet confirmed; to be handled with `/debug` before or within slice 2.
 - 2026-12-03: `get_ai_gateway_usage` (MCP) returns 403 for this team; usage is read with `vercel metrics ... --data` instead.
+- 2026-12-03: Debug (`d565f45`): `variant.ts` read only `content[0]`, which on Haiku 5.5 is always an empty thinking block, so every reply fell back to the original task. It now reads all text blocks and logs a warning on a `max_tokens` stop instead of parsing truncated JSON.
+- 2026-12-03: Slice 2 (`e2fc3cc`): SDK 0.32.1 to 1.16.0. The 1.x types have no `temperature`, so removing it from `hint`, `try-again` and `tutor` moved from slice 3 into slice 2 to keep the build green.
+- 2026-12-03: Variant generation `max_tokens` raised from 700 to 4000. With effort `low`, complete live replies measured 785-846 output tokens (230-417 thinking); 700 truncated every one. `max_tokens` is a ceiling, not spend. Model-settings change; no evals configured.
+- 2026-12-03: Preview `dpl_AJif1Sbu93gWSqjwFiqAv4kbcFXS` on SDK 1.16: two `/api/variants` calls returned 200; one produced a real variant ("Deep-Space Mission Logbook"), one fell back to `original` with no `max_tokens` warning in the runtime logs, i.e. a JSON parse failure. Code fences were seen in 1 of 4 earlier live replies. Proposed fix: structured outputs (`output_config.format`) for the JSON routes, pending a check that the Gateway supports it.
