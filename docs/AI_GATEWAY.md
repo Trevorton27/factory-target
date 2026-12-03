@@ -1,0 +1,71 @@
+# Model calls: AI Gateway virtual models
+
+Every Claude call in this repo goes through Vercel AI Gateway's Anthropic Messages API (`https://ai-gateway.vercel.sh`). Code never names a real model, and the app has no Anthropic API key.
+
+## How it fits together
+
+| Piece | Where | What it does |
+|---|---|---|
+| `getAnthropic()` | `apps/web/app/lib/ai.ts` | The only place an `Anthropic` client is built. Call it per request. |
+| `MODELS.fast` = `vmc/tutor-fast` | `ai.ts` | Hints, try-again, tutor, variants. Sent with `output_config.effort: "low"`. |
+| `MODELS.smart` = `vmc/tutor-smart` | `ai.ts` | Grading, quizzes, `chat.stream`. Default effort. |
+| `chooseModel(task)` | `apps/web/app/lib/router.ts` | `"small"` → fast, everything else → smart. |
+| Virtual models | Vercel team `trevorton27s-projects`, AI Gateway | Decide which real model each alias uses, and its fallback. |
+| Anthropic key (BYOK) | AI Gateway team settings | The Gateway calls Anthropic with it. The app never sees it. |
+
+A guard test (`apps/web/app/lib/no-legacy-model-config.test.ts`) fails if code reads `ANTHROPIC_API_KEY`, `MODEL_FAST`, `MODEL_SMART` or `CLAUDE_MODEL`, or builds an `Anthropic` client outside `ai.ts`.
+
+## Authentication
+
+`getAnthropic()` picks the credential in this order:
+
+1. **`AI_GATEWAY_API_KEY`**, if it's set. Use this when there's no Vercel login, such as CI or another machine.
+2. **Otherwise, a Vercel OIDC token** from `@vercel/oidc`:
+   - **On Vercel** (Preview and Production), the deployment provides it with each request. Nothing to configure.
+   - **Locally**, it's minted from your Vercel CLI login for the linked project. Run `vercel login` and `vercel link` once (this writes `.vercel/project.json`). After that, `pnpm dev` works with no AI env vars at all.
+
+There is no `ANTHROPIC_API_KEY`, and no model env var, anywhere in the app's config.
+
+## Local development
+
+```bash
+vercel login          # once
+vercel link           # once, from the repo root; pick the factory-target project
+cd apps/web && pnpm dev
+```
+
+If you can't use the Vercel CLI, create an AI Gateway API key in the team's AI Gateway settings instead, and put it in `apps/web/.env.local` as `AI_GATEWAY_API_KEY=...`.
+
+## Changing the model behind an alias
+
+You don't need a code change or a redeploy; the change takes effect in about a minute.
+
+```bash
+vercel --scope trevorton27s-projects ai-gateway virtual-models inspect tutor-fast
+vercel --scope trevorton27s-projects ai-gateway virtual-models update tutor-fast --model anthropic/claude-haiku-4.5
+```
+
+Current configuration (2026-12-03):
+
+| Alias | Primary | Fallback |
+|---|---|---|
+| `tutor-fast` | `anthropic/claude-haiku-5.5` | `anthropic/claude-haiku-4.5` |
+| `tutor-smart` | `anthropic/claude-sonnet-5.5` | `anthropic/claude-sonnet-5` |
+
+Before you switch to a different model family, check each route's `max_tokens`. The fast and smart models think before answering, and each route's limit was set from measured reply sizes; the measurements are logged in `docs/plans/2026-12-03-ai-gateway-virtual-models.md`.
+
+## Usage and debugging
+
+```bash
+vercel --scope trevorton27s-projects metrics --project factory-target --since 1h --json --data - <<'EOF'
+{"metrics":{"n":{"metric":"vercel.ai_gateway.request.count","aggregation":"count"}},
+ "outputs":["n"],
+ "groupBy":["virtualModelSlug","aiModel","httpStatus","authMethod"]}
+EOF
+```
+
+The metrics label every request from this project as `production`, with no deployment id, even when it came from a Preview or a local run. To tie a request to a deployment, match its `x-vercel-id` against the deployment's runtime logs.
+
+## Not covered
+
+`scripts/enhance-tasks-with-ai.ts` is a one-off script at the repo root. It still builds its own client from `ANTHROPIC_API_KEY`, and the guard test doesn't scan it.

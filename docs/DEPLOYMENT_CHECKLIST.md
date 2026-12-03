@@ -1,5 +1,7 @@
 # Deployment Checklist for Vercel
 
+> **Superseded for model calls (2026-12-03).** The app no longer uses `ANTHROPIC_API_KEY` or any model env var. Deployments call Claude through AI Gateway with their OIDC token, so don't add an Anthropic key to Vercel. See [AI_GATEWAY.md](./AI_GATEWAY.md). Other sections of this page are unchanged.
+
 ## ✅ Pre-Deployment Checklist
 
 ### 1. Environment Variables in Vercel Dashboard
@@ -8,9 +10,7 @@ Go to [Vercel Dashboard](https://vercel.com/dashboard) → Your Project → Sett
 
 #### Required Variables:
 
-- [ ] **ANTHROPIC_API_KEY**
-  - Value: `sk-ant-api-...`
-  - Environments: ☑ Production, ☑ Preview, ☑ Development
+- [ ] **Model calls: nothing to set.** Check that the `tutor-fast` and `tutor-smart` virtual models exist in AI Gateway (`vercel ai-gateway virtual-models list`). See [AI_GATEWAY.md](./AI_GATEWAY.md).
 
 - [ ] **DATABASE_URL**
   - Value: `postgresql://...`

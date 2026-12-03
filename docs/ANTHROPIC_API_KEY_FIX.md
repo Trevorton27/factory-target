@@ -1,5 +1,7 @@
 # Fix: Anthropic API Key Not Detected in Vercel
 
+> **Obsolete (2026-12-03).** The app no longer reads `ANTHROPIC_API_KEY`; model calls go through AI Gateway with the deployment's OIDC token, and the Anthropic key lives in the Gateway's BYOK settings. Kept for history only. See [AI_GATEWAY.md](./AI_GATEWAY.md).
+
 ## 🔴 Problem
 Vercel is not detecting `ANTHROPIC_API_KEY` even though it's configured.
 
