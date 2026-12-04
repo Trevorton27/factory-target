@@ -25,7 +25,7 @@ You're currently using Neon, which is perfect for this project.
 ##### Local Development (.env.local)
 ```bash
 # Keep your current dev database
-DATABASE_URL="postgresql://neondb_owner:npg_BC0FIEwfl3ae@ep-fragrant-cloud-a1ikmf8v-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require"
+DATABASE_URL="postgresql://neondb_owner:YOUR_PASSWORD@ep-your-endpoint.ap-southeast-1.aws.neon.tech/neondb?sslmode=require"
 ```
 
 ##### Production (Vercel Dashboard)
