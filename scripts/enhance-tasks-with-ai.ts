@@ -6,13 +6,10 @@
  *
  * Uses Claude AI to generate high-quality content
  */
-import Anthropic from "@anthropic-ai/sdk";
 import { promises as fs } from "fs";
 import path from "path";
-
-const anthropic = new Anthropic({
-  apiKey: process.env.ANTHROPIC_API_KEY,
-});
+// The shared AI Gateway client: Vercel OIDC from `vercel link`, or AI_GATEWAY_API_KEY (see docs/AI_GATEWAY.md).
+import { getAnthropic, MODELS } from "../apps/web/app/lib/ai";
 
 interface Task {
   id: string;
@@ -97,10 +94,10 @@ ${task.solution ? `Example solution:\n${Object.entries(task.solution).map(([file
 `;
 
   try {
+    const anthropic = await getAnthropic();
     const message = await anthropic.messages.create({
-      model: "claude-sonnet-4-20250514",
+      model: MODELS.smart,
       max_tokens: 4096,
-      temperature: 0.7,
       system: ENHANCEMENT_PROMPT,
       messages: [
         {
