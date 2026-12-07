@@ -66,6 +66,18 @@ EOF
 
 The metrics label every request from this project as `production`, with no deployment id, even when it came from a Preview or a local run. To tie a request to a deployment, match its `x-vercel-id` against the deployment's runtime logs.
 
+## Who may call the model routes
+
+The Gateway setup above covers **outbound** calls, from the app to the model. Each route also checks **inbound**: who is allowed to call it. Every call that gets past these checks spends Gateway and Anthropic usage.
+
+| Routes | Caller | Check | Rejected with |
+|---|---|---|---|
+| `/api/v1/challenges/[slug]/hint`, `/api/v1/challenges/[slug]/try-again`, `/api/tutor` | A signed-in learner's browser | `getSessionUserId(req)` (Better Auth session) | `401 {"error":"Unauthorized"}` |
+| `/api/v1/tools/make_quiz`, `/api/v1/tools/grade_submission`, `/api/v1/tools/run_code`, `/api/v1/knowledge/search`, `/api/v1/chat.stream` | An external LMS, server-to-server | `X-LMS-Service-Token` header, checked against `TUTOR_SERVICE_TOKENS` (comma-separated) by `serviceTokenError` in `app/lib/service-auth.ts` | `401 {"error":"Unauthorized"}` |
+| `/api/variants` | Anyone (public in `middleware.ts`) | none | n/a |
+
+**`TUTOR_SERVICE_TOKENS` is set in Preview only, on purpose.** No LMS is connected to this deployment, so in Production every service-token route returns 401. To connect an LMS, generate a long random token, add it with `vercel env add TUTOR_SERVICE_TOKENS production`, redeploy, and give the token to the LMS. No code change is needed. Before you do, consider an AI Gateway budget, because the LMS's calls are billed to this team.
+
 ## Not covered
 
 `scripts/enhance-tasks-with-ai.ts` is a one-off script at the repo root. It still builds its own client from `ANTHROPIC_API_KEY`, and the guard test doesn't scan it.

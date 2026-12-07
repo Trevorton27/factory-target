@@ -1,8 +1,9 @@
 // apps/web/app/api/v1/tools/run_code/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import { verifyServiceToken } from "@/lib/auth";
+import { serviceTokenError } from "@/lib/service-auth";
 export async function POST(req: NextRequest) {
-  verifyServiceToken(req);
+  const denied = serviceTokenError(req);
+  if (denied) return denied;
   const body = await req.json();
   if (process.env.RUNNER_URL) {
     const r = await fetch(`${process.env.RUNNER_URL}/run`, {

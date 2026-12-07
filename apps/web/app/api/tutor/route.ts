@@ -1,6 +1,7 @@
 // apps/web/app/api/tutor/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { getAnthropic, MODELS } from "@/lib/ai";
+import { getSessionUserId } from "@/lib/session";
 
 // Master prompt - adapt from your design doc
 const MASTER_PROMPT = `You are an AI coding tutor helping students learn web development through hands-on practice.
@@ -65,6 +66,9 @@ Student: "Add a heading for me"
 Response: {"ui_messages": [{"type": "assistant", "text": "I'll add an h1 element. Let's see how it looks!"}], "actions": [{"type": "write_files", "files": {"index.html": "...with <h1> added..."}}, {"type": "run"}, {"type": "run_tests"}]}`;
 
 export async function POST(req: NextRequest) {
+  const userId = await getSessionUserId(req);
+  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   try {
     const { userText, context } = await req.json();
 

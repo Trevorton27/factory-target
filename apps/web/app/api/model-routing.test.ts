@@ -14,6 +14,9 @@ vi.mock('@/lib/ai', async (importOriginal) => ({
 const findUnique = vi.fn();
 vi.mock('@/lib/server-db', () => ({ prisma: { challenge: { findUnique } } }));
 
+// hint, try-again and tutor require a session; these tests run as a signed-in user.
+vi.mock('@/lib/session', () => ({ getSessionUserId: vi.fn(async () => 'user-1') }));
+
 // verifyServiceToken reads TUTOR_SERVICE_TOKENS when @/lib/auth loads, so set it before importing routes.
 process.env.TUTOR_SERVICE_TOKENS = 'test-service-token';
 
