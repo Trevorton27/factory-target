@@ -3,7 +3,7 @@ import { describe, it, expect, vi, afterAll } from 'vitest';
 import cases from './cases/make-quiz.json';
 import { run, evalCase } from './lib/report';
 import { serviceRequest } from './lib/requests';
-import { japaneseRatio } from './lib/checks';
+import { japaneseRatio, foreignScriptChars } from './lib/checks';
 
 vi.mock('@/lib/ai', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/lib/ai')>();
@@ -30,6 +30,8 @@ describe('make_quiz', () => {
       const out: string[] = [];
       const ja = japaneseRatio(quiz);
       if (ja < 0.5) out.push(`only ${Math.round(ja * 100)}% Japanese letters`);
+      const stray = foreignScriptChars(quiz);
+      if (stray.length) out.push(`characters from another script: ${stray.join('')}`);
       if (quiz.length < 200) out.push(`only ${quiz.length} characters`);
       return out;
     });

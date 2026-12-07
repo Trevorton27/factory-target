@@ -5,7 +5,7 @@ import cases from './cases/grade-submission.json';
 import { run, evalCase } from './lib/report';
 import { serviceRequest } from './lib/requests';
 import { challengeFixture, scaffoldFiles, solutionFiles } from './lib/fixtures';
-import { japaneseRatio } from './lib/checks';
+import { japaneseRatio, foreignScriptChars } from './lib/checks';
 
 vi.mock('@/lib/ai', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/lib/ai')>();
@@ -40,6 +40,8 @@ describe('grade_submission', () => {
       const out: string[] = [];
       const ja = japaneseRatio(grading);
       if (ja < 0.5) out.push(`only ${Math.round(ja * 100)}% Japanese letters`);
+      const stray = foreignScriptChars(grading);
+      if (stray.length) out.push(`characters from another script: ${stray.join('')}`);
       if (grading.length < 200) out.push(`only ${grading.length} characters`);
       return out;
     });
