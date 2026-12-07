@@ -75,6 +75,50 @@ describe('fast routes go through the gateway client with low effort', () => {
     expect(body.max_tokens).toBeGreaterThanOrEqual(minTokens);
   });
 
+  // Evals (#11): 3 of 10 live tutor replies were prose, not JSON, so learners got the fallback.
+  it('tutor constrains the reply with the tutor schema', async () => {
+    const { TUTOR_SCHEMA } = await import('./tutor/schema');
+    create.mockResolvedValue(textReply('{"ui_messages":[{"type":"assistant","text":"ok"}],"hint":null,"actions":[]}'));
+
+    await tutor.POST(post('/api/tutor', { userText: 'h1とは？', context: { task: { id: 'html-001' } } }));
+
+    expect(create.mock.calls[0][0].output_config).toEqual({ effort: 'low', format: { type: 'json_schema', schema: TUTOR_SCHEMA } });
+  });
+
+  it('tutor parses only the text after a thinking block and returns files as a map', async () => {
+    create.mockResolvedValue({
+      content: [
+        { type: 'thinking', thinking: '', signature: 's' },
+        { type: 'text', text: JSON.stringify({
+          ui_messages: [{ type: 'assistant', text: '見出しを追加します。' }],
+          hint: { level: 1, concept_tag: 'html-headings' },
+          actions: [{ type: 'write_files', files: [{ path: 'index.html', content: '<h1>x</h1>' }] }, { type: 'run_tests' }],
+        }) },
+      ],
+      stop_reason: 'end_turn',
+    });
+
+    const res = await tutor.POST(post('/api/tutor', { userText: '見出しを追加して', context: { task: { id: 'html-001' } } }));
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      ui_messages: [{ type: 'assistant', text: '見出しを追加します。' }],
+      hint: { level: 1, concept_tag: 'html-headings' },
+      actions: [{ type: 'write_files', files: { 'index.html': '<h1>x</h1>' } }, { type: 'run_tests' }],
+    });
+  });
+
+  it('tutor falls back and warns with the stop reason when the reply does not parse', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    create.mockResolvedValue({ content: [{ type: 'text', text: 'こちらは散文の回答です' }], stop_reason: 'max_tokens' });
+
+    const res = await tutor.POST(post('/api/tutor', { userText: 'x', context: { task: { id: 'html-001' } } }));
+
+    expect((await res.json()).ui_messages[0].text).toMatch(/^I had trouble formatting my response/);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('max_tokens'));
+    warn.mockRestore();
+  });
+
   // Live try-again replies were ```json-fenced 3 of 3 times, so JSON.parse failed.
   it('try-again constrains the reply to title and starter with a strict schema', async () => {
     create.mockResolvedValue(textReply('{"title":"t","starter":{"html":"","css":"","js":""}}'));
