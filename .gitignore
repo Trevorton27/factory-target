@@ -52,3 +52,5 @@ prisma/migrations/
 
 # Vercel
 .vercel
+# Eval run output (apps/web/evals)
+apps/web/evals/results/
