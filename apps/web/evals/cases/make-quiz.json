@@ -1,0 +1,5 @@
+[
+  { "case": "html-headings", "topic": "HTMLの見出しタグ (h1〜h6)", "difficulty": "beginner", "n": 5 },
+  { "case": "css-color", "topic": "CSSのcolorプロパティとセレクタ", "difficulty": "beginner", "n": 5 },
+  { "case": "js-reduce", "topic": "JavaScriptのArray.prototype.reduce", "difficulty": "intermediate", "n": 3 }
+]

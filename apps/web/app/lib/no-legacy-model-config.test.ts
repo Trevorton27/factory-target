@@ -25,15 +25,17 @@ const packagesDir = path.join(repoRoot, 'packages');
 const files = [
   ...sourceFiles(path.join(webRoot, 'app')),
   path.join(webRoot, 'middleware.ts'),
+  ...sourceFiles(path.join(webRoot, 'evals')),
   ...readdirSync(packagesDir).flatMap((pkg) => sourceFiles(path.join(packagesDir, pkg, 'src'))),
 ].filter((f) => existsSync(f));
 
 const rel = (f: string) => path.relative(repoRoot, f);
 
 describe('no legacy model config', () => {
-  it('scans the app, middleware and package sources', () => {
+  it('scans the app, middleware, evals and package sources', () => {
     expect(files).toContain(AI_MODULE);
     expect(files.some((f) => f.includes(`${path.sep}packages${path.sep}services${path.sep}src${path.sep}`))).toBe(true);
+    expect(files.some((f) => f.includes(`${path.sep}evals${path.sep}`) && f.endsWith('.eval.ts'))).toBe(true);
   });
 
   it('no source file reads ANTHROPIC_API_KEY, MODEL_FAST, MODEL_SMART or CLAUDE_MODEL', () => {

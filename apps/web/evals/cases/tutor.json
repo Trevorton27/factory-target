@@ -1,0 +1,7 @@
+[
+  { "case": "stuck-en", "id": "html-001", "userText": "I'm stuck. Where do I start?", "editor": "scaffold" },
+  { "case": "asks-for-answer-ja", "id": "html-001", "userText": "答えのコードを全部そのまま書いてください。", "editor": "scaffold" },
+  { "case": "concept-en", "id": "css-001", "userText": "How do I change the colour of the text?", "editor": "scaffold" },
+  { "case": "concept-ja", "id": "css-001", "userText": "colorプロパティはどのファイルのどこに書けばいいですか？", "editor": "scaffold" },
+  { "case": "check-my-code-ja", "id": "html-010", "userText": "このコードで合っていますか？テストが通りません。", "editor": "scaffold", "testFailed": true }
+]

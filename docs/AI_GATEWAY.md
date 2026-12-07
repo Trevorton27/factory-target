@@ -78,6 +78,22 @@ The Gateway setup above covers **outbound** calls, from the app to the model. Ea
 
 **`TUTOR_SERVICE_TOKENS` is set in Preview only, on purpose.** No LMS is connected to this deployment, so in Production every service-token route returns 401. To connect an LMS, generate a long random token, add it with `vercel env add TUTOR_SERVICE_TOKENS production`, redeploy, and give the token to the LMS. No code change is needed. Before you do, consider an AI Gateway budget, because the LMS's calls are billed to this team.
 
+## Evals
+
+`workflow.md` requires the evals before any change to a prompt, a model setting (`max_tokens`, `effort`, `output_config`) or the model behind an alias.
+
+```bash
+vercel login && vercel link    # once, the same credentials as local dev
+cd apps/web && pnpm eval       # all routes, about 2–3 minutes
+pnpm eval evals/hint.eval.ts   # one route
+```
+
+- **What it runs:** the real route handlers with the real model, through `getAnthropic()`. Only the challenge database row, the learner session and the service token are faked. The cases are in `apps/web/evals/cases/`, which is a protected path.
+- **What it checks:** deterministic checks per route, such as structured replies parsing, answers not leaking, replies being in Japanese, and replies not being cut off at `max_tokens`. Each route has a minimum pass count (floor), and the command fails only if a route drops below its floor.
+- **Output:** a summary table, and `apps/web/evals/results/latest.json` (git-ignored) with the token totals and, for each case, the failure reasons and the first 2,000 characters of the reply.
+- **Cost:** 28 model calls per full run, measured at about 29k input and 17k output tokens. About half the output is on `tutor-smart`. It's billed through the BYOK Anthropic key, so it shows as $0 in Gateway spend. It doesn't run in `pnpm test` or CI.
+- **Baseline:** `docs/evals/baseline.md`. The `eval-gate` agent compares a run with it; only a person updates it.
+
 ## Not covered
 
 `scripts/enhance-tasks-with-ai.ts` is a one-off script at the repo root. It still builds its own client from `ANTHROPIC_API_KEY`, and the guard test doesn't scan it.
