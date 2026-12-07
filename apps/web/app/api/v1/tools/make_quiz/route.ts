@@ -1,9 +1,10 @@
 // apps/web/app/api/v1/tools/make_quiz/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import { verifyServiceToken } from "@/lib/auth";
+import { serviceTokenError } from "@/lib/service-auth";
 import { getAnthropic, MODELS } from "@/lib/ai";
 export async function POST(req: NextRequest) {
-  verifyServiceToken(req);
+  const denied = serviceTokenError(req);
+  if (denied) return denied;
   const { topic, difficulty = "beginner", n = 5 } = await req.json();
   const sys = "あなたは日本語でクイズを作るAI講師です。必ず日本語で出題し、最後に正答を配列で返します。";
   const anthropic = await getAnthropic();

@@ -1,9 +1,10 @@
 // apps/web/app/api/v1/tools/grade_submission/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import { verifyServiceToken } from "@/lib/auth";
+import { serviceTokenError } from "@/lib/service-auth";
 import { getAnthropic, MODELS } from "@/lib/ai";
 export async function POST(req: NextRequest) {
-  verifyServiceToken(req);
+  const denied = serviceTokenError(req);
+  if (denied) return denied;
   const { rubricId, repo_url, code, rubricText } = await req.json();
   const sys = "あなたは日本語の採点アシスタントです。ルーブリックに従って減点方式で採点し、改善点と次の一歩を短く示してください。";
   const anthropic = await getAnthropic();
