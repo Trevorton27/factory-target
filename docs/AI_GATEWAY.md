@@ -94,6 +94,6 @@ pnpm eval evals/hint.eval.ts   # one route
 - **Cost:** 28 model calls per full run, measured at about 29k input and 17k output tokens. About half the output is on `tutor-smart`. It's billed through the BYOK Anthropic key, so it shows as $0 in Gateway spend. It doesn't run in `pnpm test` or CI.
 - **Baseline:** `docs/evals/baseline.md`. The `eval-gate` agent compares a run with it; only a person updates it.
 
-## Not covered
+## Scripts
 
-`scripts/enhance-tasks-with-ai.ts` is a one-off script at the repo root. It still builds its own client from `ANTHROPIC_API_KEY`, and the guard test doesn't scan it.
+`scripts/enhance-tasks-with-ai.ts` is a one-off content script at the repo root; nothing runs it automatically. It uses the same `getAnthropic()` and `MODELS.smart` as the app, so it runs with the same credentials as local dev. The guard test scans `scripts/` too, so no script can bring back an Anthropic key or its own client. Running it makes one `tutor-smart` call per task in the file it reads; its `max_tokens: 4096` has not been measured against the current model.
