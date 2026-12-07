@@ -124,7 +124,7 @@ When this is done, one command runs a small, fixed set of real model calls throu
 
 ## Tasks
 - [x] 1. **Harness, variants and try-again (riskiest first).** Add the eval config, the `eval` script, `recording-client`, `fixtures`, `checks` (with unit tests), `report`, the `variants` and `try-again` eval files and their cases, the leak-check validity setup, `.gitignore`, and the guard-test extension. Run it once: 10 real calls. **Stop and report the tokens per route and the projected cost per full run, and wait for your OK.** (AC 1, 2, 4, 5 partially; risks 1, 2, 4, 5)
-- [ ] 2. **hint and tutor evals.** Add 10 cases and their checks. Run them. (AC 3, 4)
+- [x] 2. **hint and tutor evals.** Add 10 cases and their checks. Run them. (AC 3, 4)
 - [ ] 3. **Smart routes.** Add `make_quiz`, `grade_submission` and `chat.stream`: 8 cases. Run them. (AC 3, 4)
 - [ ] 4. **Wire in and record the baseline.**
   - Add `guardrails.json` `commands.evals` and `evalPaths`, and the "Evals" section in `docs/AI_GATEWAY.md`.
@@ -146,3 +146,8 @@ When this is done, one command runs a small, fixed set of real model calls throu
   - The Gateway echoes the alias in `message.model` (`vmc/tutor-fast`), so usage is reported per alias, not per underlying model.
   - The usage object exposes only `input_tokens` and `output_tokens`, so thinking tokens are counted inside output and not reported separately. AC 5 is amended to match.
   - `report.ts` holds one `run` instance per eval file, so the hoisted `vi.mock` factory and the test body share it.
+- 2026-12-07: Slice 2 (`7c19b2f`), one live run of 10 calls on `tutor-fast`: 15,051 input and 4,348 output tokens, none truncated, 35 s.
+  - hint 5/5: 412–484 output tokens, all at least 50% Japanese, no code over 3 lines, no solution file.
+  - tutor 4/5. The `tutor` context includes `task.solution`, because the learn page's `buildContext` sends it.
+- 2026-12-07: **Finding (not fixed here):** `/api/tutor` sometimes ignores its "respond with valid JSON" instruction. In case `concept-ja`, the model answered in plain Japanese prose, so the route showed the English fallback "I had trouble formatting my response". This is the same failure `variants` had before #7 moved it to structured output. The fix (a JSON schema via `output_config.format`) is a prompt/model change for its own plan, gated by these evals.
+- 2026-12-07: Design change. A failed case no longer fails the run; it prints its reasons with `console.warn`. Only each file's floor test sets the exit code, as AC 1 intended. The first slice-2 run exited non-zero while tutor met its floor. The new exit behaviour will be confirmed by slice 4's full run, not by an extra paid run.
