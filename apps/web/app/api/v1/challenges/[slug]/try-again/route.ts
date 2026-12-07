@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/server-db";
 import { getAnthropic, MODELS } from "@/lib/ai";
+import { getSessionUserId } from "@/lib/session";
 
 const SYS = `あなたは課題作成AIです。同じ学習目標を保ちつつ、文言や識別子を小さく変えた別バージョンを作成します。
 制約:
@@ -40,6 +41,8 @@ function stringFields(value: unknown, { nonEmpty = false } = {}): Record<string,
 }
 
 export async function POST(req: Request, { params }: { params: Promise<{ slug: string }> }) {
+  const userId = await getSessionUserId(req);
+  if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
   const { slug } = await params;
   const { difficulty = "same" } = await req.json();
   const ch = await prisma.challenge.findUnique({

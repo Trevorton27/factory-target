@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/server-db";
 import { getAnthropic, MODELS } from "@/lib/ai";
+import { getSessionUserId } from "@/lib/session";
 
 const SYS = `あなたは初学者向けWeb開発の講師AIです。常に日本語（丁寧体）で回答します。
 目的: 学習者が自分で解けるように【段階的ヒント】を提示してください。正解コードは出しません。
@@ -11,6 +12,8 @@ const SYS = `あなたは初学者向けWeb開発の講師AIです。常に日�
 出力は日本語。完成コードや長いコードブロックは出さない`;
 
 export async function POST(req: Request, { params }: { params: Promise<{ slug: string }> }) {
+  const userId = await getSessionUserId(req);
+  if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
   const { slug } = await params;
   const { files, lastTestResult, level = 1 } = await req.json();
   const ch = await prisma.challenge.findUnique({
