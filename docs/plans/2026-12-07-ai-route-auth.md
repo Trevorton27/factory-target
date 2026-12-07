@@ -94,7 +94,7 @@ if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 }
 ## Tasks
 - [x] 1. **Service-token helper and the 4 routes.** Add `service-auth.ts` and its test, a new `service-token-guard.test.ts` (including the `chat.stream` pin), and switch `make_quiz`, `grade_submission`, `run_code` and `knowledge/search` to the helper. (AC 1, 2, 3, 7)
 - [x] 2. **Session check on hint, try-again and tutor.** Extend `session-guard.test.ts`, add the session mock to `model-routing.test.ts`, and add the check to the 3 routes. (AC 4, 5)
-- [ ] 3. **Docs and Preview check.** Add the service-token note and Production decision to `docs/AI_GATEWAY.md`. Push the PR. On its Preview:
+- [x] 3. **Docs and Preview check.** Add the service-token note and Production decision to `docs/AI_GATEWAY.md`. Push the PR. On its Preview:
   - `make_quiz` with no token → 401 (was 500);
   - hint and tutor while signed in → 200;
   - the same calls with a junk session cookie → 401.
@@ -105,3 +105,8 @@ if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 }
 - 2026-12-07: All four uncaught service routes are fixed, not only the two model routes, because it's the same bug. A wrapper in a new file keeps `auth.ts` unchanged, per CLAUDE.md.
 - 2026-12-07: Slice 1 (`ce1d21d`). `chat.stream` keeps calling `verifyServiceToken` directly: its existing catch already returns 401, and the new test pins that, so it was left as is.
 - 2026-12-07: Slice 2 (`3895aee`). `hint` and `try-again` return `Response.json(...)`, since they already use the web `Response` and don't import `NextResponse`; `tutor` uses `NextResponse.json`. Both give the same JSON 401.
+- 2026-12-07: Slice 3 (`4e5d620`), checked on Preview `dpl_8QEX3XjPDPKauJTaYqykbSvWs63j` from the owner's browser (the Preview is behind Vercel Authentication; `vercel curl` was not used because it may create a protection-bypass secret).
+  - `make_quiz` with no token: 401 `{"error":"Unauthorized"}`, 951 ms. Before this change: 500.
+  - `tutor` signed in: 200 in 5.8 s with a real tutor reply (runtime log request `ppnkr-1796619365353-63b6113f37bb`).
+  - `hint` signed in: 404 "Not found", 1.1 s. It passed the session check; `html-001` isn't a `Challenge` row. No UI page calls `hint` today (`ChallengeHelper` is unused).
+  - `tutor` in a signed-out window with cookie `__Secure-better-auth.session_token=junk.junk`: 401 `{"error":"Unauthorized"}`. better-auth 1.7.29's `getSessionCookie` accepts any value under that name, so the middleware let it through and the 401 came from the route's `getSessionUserId` check.
