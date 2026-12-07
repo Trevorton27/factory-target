@@ -12,6 +12,13 @@ describe('japaneseRatio', () => {
     expect(japaneseRatio('Use the h1 tag')).toBe(0);
     expect(japaneseRatio('')).toBe(0);
   });
+  it('ignores fenced and inline code, which is never Japanese', () => {
+    const quiz = '## 問題1\n次の出力は？\n```js\nconst result = [1, 2].reduce((acc, cur) => acc + cur);\nconsole.log(result);\n```\n- 答え: `undefined` が返る';
+    expect(japaneseRatio(quiz)).toBe(1);
+  });
+  it('counts the long-vowel mark ー (Script=Common) as Japanese', () => {
+    expect(japaneseRatio('コード')).toBe(1);
+  });
   it('counts letters only, ignoring digits, spaces and punctuation', () => {
     // 4 Japanese letters, 4 Latin letters
     expect(japaneseRatio('見出し は Tags。123')).toBe(0.5);

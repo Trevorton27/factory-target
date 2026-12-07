@@ -1,13 +1,22 @@
 // Deterministic checks used by the evals. Unit-tested in app/lib/eval-checks.test.ts.
 
 const LETTER = /\p{L}/u;
-const JAPANESE = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
+// ー (U+30FC) is Script=Common, so it is listed explicitly.
+const JAPANESE = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}\u30FC]/u;
 
-/** Share of letters (not digits, spaces or punctuation) that are kana or kanji. 0 for no letters. */
+/** Text with ``` fenced blocks (closed or not) and `inline` code removed. */
+function withoutCode(text: string): string {
+  return text.replace(/```[\s\S]*?(```|$)/g, ' ').replace(/`[^`\n]*`/g, ' ');
+}
+
+/**
+ * Share of letters (not digits, spaces or punctuation) that are kana or kanji, in the prose only:
+ * code is never Japanese, so it is left out. 0 for no letters.
+ */
 export function japaneseRatio(text: string): number {
   let letters = 0;
   let japanese = 0;
-  for (const ch of text) {
+  for (const ch of withoutCode(text)) {
     if (!LETTER.test(ch)) continue;
     letters++;
     if (JAPANESE.test(ch)) japanese++;
