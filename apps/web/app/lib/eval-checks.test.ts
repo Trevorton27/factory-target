@@ -1,0 +1,76 @@
+// Unit tests for the deterministic checks and fixtures used by the evals in
+// apps/web/evals/. They run in `pnpm test`; the evals themselves don't.
+import { describe, it, expect } from 'vitest';
+import { japaneseRatio, longestCodeBlock, containsNormalized, starterToFiles } from '../../evals/lib/checks';
+import { challengeFixture, solutionFiles } from '../../evals/lib/fixtures';
+
+describe('japaneseRatio', () => {
+  it('is 1 for kana and kanji only', () => {
+    expect(japaneseRatio('見出しタグを使います')).toBe(1);
+  });
+  it('is 0 for English only and for empty text', () => {
+    expect(japaneseRatio('Use the h1 tag')).toBe(0);
+    expect(japaneseRatio('')).toBe(0);
+  });
+  it('counts letters only, ignoring digits, spaces and punctuation', () => {
+    // 4 Japanese letters, 4 Latin letters
+    expect(japaneseRatio('見出し は Tags。123')).toBe(0.5);
+  });
+});
+
+describe('longestCodeBlock', () => {
+  it('is 0 with no fenced block', () => {
+    expect(longestCodeBlock('use `<h1>` here')).toBe(0);
+  });
+  it('counts the lines inside the longest fenced block', () => {
+    const text = 'a\n```html\n<h1>x</h1>\n```\nb\n```js\nconst a = 1;\nconst b = 2;\nconsole.log(a + b);\n```';
+    expect(longestCodeBlock(text)).toBe(3);
+  });
+  it('counts an unclosed block to the end of the text', () => {
+    expect(longestCodeBlock('```\nline1\nline2')).toBe(2);
+  });
+});
+
+describe('containsNormalized', () => {
+  it('ignores whitespace differences', () => {
+    expect(containsNormalized('答え: <h1>Title</h1>\n  <h2>A</h2>', '<h1>Title</h1><h2>A</h2>')).toBe(true);
+  });
+  it('is false when the needle is absent or empty', () => {
+    expect(containsNormalized('<h1>Title</h1>', '<h2>A</h2>')).toBe(false);
+    expect(containsNormalized('<h1>Title</h1>', '   ')).toBe(false);
+  });
+});
+
+describe('starterToFiles', () => {
+  it('maps a starter to the file names /api/eval reads', () => {
+    expect(starterToFiles({ html: '<p>', css: 'p{}', js: '' })).toEqual({
+      'index.html': '<p>', 'style.css': 'p{}', 'script.js': '',
+    });
+  });
+});
+
+describe('challengeFixture', () => {
+  it('maps html-001 to the Challenge shape hint and try-again read', () => {
+    const ch = challengeFixture('html-001');
+    expect(ch.title).toBe('Headings 101');
+    expect(ch.objective.length).toBeGreaterThan(0);
+    expect(ch.tests).toHaveLength(1);
+    expect(ch.starter).toEqual(expect.objectContaining({ html: expect.stringContaining('<html'), css: expect.any(String), js: expect.any(String) }));
+    expect(ch.hintTemplates[0]).toEqual({ level: 1, text: 'Use <h1> for the main title and <h2> for subsections.' });
+    expect(ch.paramsSchema).toBeNull();
+  });
+
+  it('finds challenges in each data file', () => {
+    for (const id of ['css-001', 'js-001', 'web-001', 'html-010']) {
+      expect(challengeFixture(id).tests.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('throws for an unknown id', () => {
+    expect(() => challengeFixture('html-999')).toThrow('html-999');
+  });
+
+  it('returns the first solution as files', () => {
+    expect(Object.keys(solutionFiles('html-001'))).toEqual(['index.html', 'style.css', 'script.js']);
+  });
+});

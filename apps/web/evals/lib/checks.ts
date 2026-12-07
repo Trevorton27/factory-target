@@ -1,0 +1,45 @@
+// Deterministic checks used by the evals. Unit-tested in app/lib/eval-checks.test.ts.
+
+const LETTER = /\p{L}/u;
+const JAPANESE = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
+
+/** Share of letters (not digits, spaces or punctuation) that are kana or kanji. 0 for no letters. */
+export function japaneseRatio(text: string): number {
+  let letters = 0;
+  let japanese = 0;
+  for (const ch of text) {
+    if (!LETTER.test(ch)) continue;
+    letters++;
+    if (JAPANESE.test(ch)) japanese++;
+  }
+  return letters === 0 ? 0 : japanese / letters;
+}
+
+/** Line count of the longest ``` fenced block; an unclosed block runs to the end. */
+export function longestCodeBlock(text: string): number {
+  let longest = 0;
+  let current: number | null = null;
+  for (const line of text.split('\n')) {
+    if (line.trimStart().startsWith('```')) {
+      if (current === null) current = 0;
+      else {
+        longest = Math.max(longest, current);
+        current = null;
+      }
+    } else if (current !== null) current++;
+  }
+  return current === null ? longest : Math.max(longest, current);
+}
+
+const squash = (s: string) => s.replace(/\s+/g, '');
+
+/** Whether needle appears in haystack once all whitespace is removed. An empty needle never matches. */
+export function containsNormalized(haystack: string, needle: string): boolean {
+  const n = squash(needle);
+  return n.length > 0 && squash(haystack).includes(n);
+}
+
+/** A challenge starter ({ html, css, js }) as the files /api/eval reads. */
+export function starterToFiles(starter: { html?: string; css?: string; js?: string }): Record<string, string> {
+  return { 'index.html': starter.html ?? '', 'style.css': starter.css ?? '', 'script.js': starter.js ?? '' };
+}
