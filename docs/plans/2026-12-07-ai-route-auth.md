@@ -93,7 +93,7 @@ if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 }
 
 ## Tasks
 - [x] 1. **Service-token helper and the 4 routes.** Add `service-auth.ts` and its test, a new `service-token-guard.test.ts` (including the `chat.stream` pin), and switch `make_quiz`, `grade_submission`, `run_code` and `knowledge/search` to the helper. (AC 1, 2, 3, 7)
-- [ ] 2. **Session check on hint, try-again and tutor.** Extend `session-guard.test.ts`, add the session mock to `model-routing.test.ts`, and add the check to the 3 routes. (AC 4, 5)
+- [x] 2. **Session check on hint, try-again and tutor.** Extend `session-guard.test.ts`, add the session mock to `model-routing.test.ts`, and add the check to the 3 routes. (AC 4, 5)
 - [ ] 3. **Docs and Preview check.** Add the service-token note and Production decision to `docs/AI_GATEWAY.md`. Push the PR. On its Preview:
   - `make_quiz` with no token → 401 (was 500);
   - hint and tutor while signed in → 200;
@@ -104,3 +104,4 @@ if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 }
 - 2026-12-07: Production `TUTOR_SERVICE_TOKENS` stays unset. No LMS is connected (no Production token, and no `/api/v1` traffic in Gateway usage), so Production service routes should reject every call. Owner approved plan A on 2026-12-07.
 - 2026-12-07: All four uncaught service routes are fixed, not only the two model routes, because it's the same bug. A wrapper in a new file keeps `auth.ts` unchanged, per CLAUDE.md.
 - 2026-12-07: Slice 1 (`ce1d21d`). `chat.stream` keeps calling `verifyServiceToken` directly: its existing catch already returns 401, and the new test pins that, so it was left as is.
+- 2026-12-07: Slice 2 (`3895aee`). `hint` and `try-again` return `Response.json(...)`, since they already use the web `Response` and don't import `NextResponse`; `tutor` uses `NextResponse.json`. Both give the same JSON 401.
