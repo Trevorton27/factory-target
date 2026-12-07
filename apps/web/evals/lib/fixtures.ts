@@ -59,6 +59,19 @@ export function solutionFiles(id: string): Files {
   return files;
 }
 
+/** Solution files whose content differs from the scaffold: the part a reply must not give away. */
+export function changedSolutionFiles(id: string): Files {
+  const scaffold = raw(id).scaffold;
+  return Object.fromEntries(Object.entries(solutionFiles(id)).filter(([f, content]) => content.trim() !== (scaffold[f] ?? '').trim()));
+}
+
+/** The task as the learn page sends it to /api/tutor (see buildContext in app/learn/page.tsx), solution included. */
+export function tutorTask(id: string): Omit<RawChallenge, 'solutions'> & { solution: Files } {
+  const { solutions: _omit, ...task } = raw(id);
+  void _omit;
+  return { ...task, hints: task.hints ?? [], solution: solutionFiles(id) };
+}
+
 /** The challenge's scaffold, as files. */
 export function scaffoldFiles(id: string): Files {
   return raw(id).scaffold;

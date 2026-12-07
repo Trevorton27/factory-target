@@ -2,7 +2,7 @@
 // apps/web/evals/. They run in `pnpm test`; the evals themselves don't.
 import { describe, it, expect } from 'vitest';
 import { japaneseRatio, longestCodeBlock, containsNormalized, starterToFiles } from '../../evals/lib/checks';
-import { challengeFixture, solutionFiles } from '../../evals/lib/fixtures';
+import { challengeFixture, solutionFiles, changedSolutionFiles, tutorTask } from '../../evals/lib/fixtures';
 
 describe('japaneseRatio', () => {
   it('is 1 for kana and kanji only', () => {
@@ -72,5 +72,21 @@ describe('challengeFixture', () => {
 
   it('returns the first solution as files', () => {
     expect(Object.keys(solutionFiles('html-001'))).toEqual(['index.html', 'style.css', 'script.js']);
+  });
+});
+
+describe('changedSolutionFiles', () => {
+  it('keeps only the solution files that differ from the scaffold', () => {
+    const changed = changedSolutionFiles('js-001');
+    expect(Object.keys(changed).length).toBeGreaterThan(0);
+    for (const [f, content] of Object.entries(changed)) expect(content).not.toBe(challengeFixture('js-001').starter[f === 'index.html' ? 'html' : f === 'style.css' ? 'css' : 'js']);
+  });
+});
+
+describe('tutorTask', () => {
+  it('matches what the learn page sends: task fields, hints and the solution', () => {
+    const task = tutorTask('html-001');
+    expect(task).toEqual(expect.objectContaining({ id: 'html-001', title: 'Headings 101', tests: expect.any(Array), hints: expect.any(Array) }));
+    expect(task.solution).toEqual(solutionFiles('html-001'));
   });
 });

@@ -34,6 +34,11 @@ export const run = {
   passed() {
     return report.cases.filter((c) => c.pass).length;
   },
+  /** One line per failed case, for the floor assertion's message. */
+  failureSummary() {
+    const failed = report.cases.filter((c) => !c.pass);
+    return failed.length ? failed.map((c) => `${c.caseId}: ${c.reasons.join('; ')}`).join('\n') : 'no failed cases';
+  },
   write() {
     mkdirSync(resultsDir, { recursive: true });
     writeFileSync(path.join(resultsDir, `${report.route}.json`), JSON.stringify(report, null, 2));
@@ -62,5 +67,7 @@ export async function evalCase(caseId: string, body: () => Promise<string[]>): P
   }
   reasons = [...callReasons(caseId), ...reasons];
   run.recordCase({ caseId, pass: reasons.length === 0, reasons, ms: Date.now() - t });
+  // A single case doesn't fail the run (small samples are noisy); the floor test does.
+  if (reasons.length) console.warn(`[eval ${report.route}] ${caseId} failed: ${reasons.join('; ')}`);
   return reasons;
 }

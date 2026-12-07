@@ -20,7 +20,7 @@ afterAll(() => run.write());
 
 describe('variants', () => {
   it.each(cases)('$id', async ({ id, seed }) => {
-    const reasons = await evalCase(id, async () => {
+    await evalCase(id, async () => {
       const res = await POST(new NextRequest('http://localhost/api/variants', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -35,10 +35,9 @@ describe('variants', () => {
       if (extra.length) out.push(`overrides files not in the task: ${extra.join(', ')}`);
       return out;
     });
-    expect(reasons).toEqual([]);
   });
 
   it(`meets the floor of ${FLOOR}/${cases.length}`, () => {
-    expect(run.passed()).toBeGreaterThanOrEqual(FLOOR);
+    expect(run.passed(), run.failureSummary()).toBeGreaterThanOrEqual(FLOOR);
   });
 });

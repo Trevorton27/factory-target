@@ -49,7 +49,7 @@ beforeAll(async () => {
 
 describe('try-again', () => {
   it.each(cases)('$id', async ({ id, difficulty }) => {
-    const reasons = await evalCase(id, async () => {
+    await evalCase(id, async () => {
       const res = await POST(
         new NextRequest(`http://localhost/api/v1/challenges/${id}/try-again`, {
           method: 'POST',
@@ -71,10 +71,9 @@ describe('try-again', () => {
       else if (await passesTests(id, starterToFiles(body.starter ?? {}))) out.push('starter already passes the tests (answer leaked)');
       return out;
     });
-    expect(reasons).toEqual([]);
   });
 
   it(`meets the floor of ${FLOOR}/${cases.length}`, () => {
-    expect(run.passed()).toBeGreaterThanOrEqual(FLOOR);
+    expect(run.passed(), run.failureSummary()).toBeGreaterThanOrEqual(FLOOR);
   });
 });
