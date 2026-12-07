@@ -41,6 +41,7 @@ describe('chat.stream', () => {
       const doneAt = events.findIndex((e) => e.event === 'done');
       if (doneAt !== events.length - 1) out.push(doneAt < 0 ? 'no done event' : 'events after done');
       const text = tokens.map((e) => (e.data as { text: string }).text).join('');
+      run.note(text);
       const ja = japaneseRatio(text);
       if (ja < 0.5) out.push(`only ${Math.round(ja * 100)}% Japanese letters`);
       return out;

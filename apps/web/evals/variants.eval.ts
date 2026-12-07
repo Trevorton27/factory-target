@@ -28,6 +28,7 @@ describe('variants', () => {
       }));
       if (res.status !== 200) return [`HTTP ${res.status}`];
       const { variant } = await res.json();
+      run.note(JSON.stringify(variant));
       const out: string[] = [];
       if (variant?.theme === 'original') out.push('reply did not parse (fell back to theme "original")');
       const allowed = Object.keys(scaffoldFiles(id));

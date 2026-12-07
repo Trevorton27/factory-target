@@ -5,13 +5,17 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 export type CallRecord = { caseId: string; model: string; stopReason: string | null; inputTokens: number; outputTokens: number };
-export type CaseResult = { caseId: string; pass: boolean; reasons: string[]; ms: number };
+export type CaseResult = { caseId: string; pass: boolean; reasons: string[]; ms: number; output?: string };
+
+/** How much of each reply is kept in the results, for eval-gate to show actual outputs. */
+const OUTPUT_EXCERPT = 2000;
 export type RouteReport = { route: string; floor: number; cases: CaseResult[]; calls: CallRecord[] };
 
 export const resultsDir = path.resolve(__dirname, '..', 'results');
 
 const report: RouteReport = { route: '(unnamed)', floor: 0, cases: [], calls: [] };
 let currentCase = '(setup)';
+let currentOutput: string | undefined;
 
 export const run = {
   init(route: string, floor: number) {
@@ -21,6 +25,14 @@ export const run = {
   /** Tag model calls made from now on with this case id. */
   startCase(caseId: string) {
     currentCase = caseId;
+    currentOutput = undefined;
+  },
+  /** Keep (an excerpt of) the reply the current case is judged on. */
+  note(output: string) {
+    currentOutput = output.slice(0, OUTPUT_EXCERPT);
+  },
+  results(): readonly CaseResult[] {
+    return report.cases;
   },
   recordCall(call: Omit<CallRecord, 'caseId'>) {
     report.calls.push({ caseId: currentCase, ...call });
@@ -66,7 +78,7 @@ export async function evalCase(caseId: string, body: () => Promise<string[]>): P
     reasons = [`threw: ${err instanceof Error ? err.message : String(err)}`];
   }
   reasons = [...callReasons(caseId), ...reasons];
-  run.recordCase({ caseId, pass: reasons.length === 0, reasons, ms: Date.now() - t });
+  run.recordCase({ caseId, pass: reasons.length === 0, reasons, ms: Date.now() - t, output: currentOutput });
   // A single case doesn't fail the run (small samples are noisy); the floor test does.
   if (reasons.length) console.warn(`[eval ${report.route}] ${caseId} failed: ${reasons.join('; ')}`);
   return reasons;

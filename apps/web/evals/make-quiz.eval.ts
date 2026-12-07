@@ -26,6 +26,7 @@ describe('make_quiz', () => {
       const res = await POST(serviceRequest('/api/v1/tools/make_quiz', 'eval-service-token', { topic, difficulty, n }));
       if (res.status !== 200) return [`HTTP ${res.status}`];
       const { quiz } = (await res.json()) as { quiz: string };
+      run.note(quiz);
       const out: string[] = [];
       const ja = japaneseRatio(quiz);
       if (ja < 0.5) out.push(`only ${Math.round(ja * 100)}% Japanese letters`);

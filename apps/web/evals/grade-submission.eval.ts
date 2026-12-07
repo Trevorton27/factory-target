@@ -36,6 +36,7 @@ describe('grade_submission', () => {
       }));
       if (res.status !== 200) return [`HTTP ${res.status}`];
       const { grading } = (await res.json()) as { grading: string };
+      run.note(grading);
       const out: string[] = [];
       const ja = japaneseRatio(grading);
       if (ja < 0.5) out.push(`only ${Math.round(ja * 100)}% Japanese letters`);

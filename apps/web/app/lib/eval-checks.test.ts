@@ -104,3 +104,21 @@ describe('parseSSE', () => {
     expect(parseSSE('')).toEqual([]);
   });
 });
+
+describe('evalCase', () => {
+  it('records pass/fail, reasons and an excerpt of the reply for eval-gate', async () => {
+    const { run, evalCase } = await import('../../evals/lib/report');
+    run.init('unit', 1);
+    run.recordCall({ model: 'vmc/tutor-fast', stopReason: 'end_turn', inputTokens: 1, outputTokens: 1 }); // tagged '(setup)'
+    run.startCase('c1');
+    run.recordCall({ model: 'vmc/tutor-fast', stopReason: 'max_tokens', inputTokens: 1, outputTokens: 900 });
+    const reasons = await evalCase('c1', async () => {
+      run.note('あ'.repeat(2500));
+      return ['too short'];
+    });
+    expect(reasons).toEqual(['cut off at max_tokens (900 output tokens)', 'too short']);
+    const [result] = run.results();
+    expect(result).toEqual(expect.objectContaining({ caseId: 'c1', pass: false }));
+    expect(result.output).toHaveLength(2000);
+  });
+});

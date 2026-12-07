@@ -60,6 +60,7 @@ describe('try-again', () => {
       );
       if (res.status !== 200) return [`HTTP ${res.status}`];
       const body = await res.json();
+      run.note(JSON.stringify({ title: body.title, starter: body.starter }));
       const out: string[] = [];
       if (typeof body.title !== 'string' || !body.title.trim()) out.push('empty title');
       for (const k of ['html', 'css', 'js'] as const) {

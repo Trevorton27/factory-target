@@ -17,7 +17,7 @@
     "apps/web/app/learn/js/",
     "prisma/migrations/"
   ],
-  "protectedPaths": [],
+  "protectedPaths": ["apps/web/evals/cases/"],
   "commands": {
     "lintFile": "f={file}; case \"$f\" in apps/web/*) cd apps/web && npx --no-install eslint \"${f#apps/web/}\";; packages/ui/*) cd packages/ui && npx --no-install eslint \"${f#packages/ui/}\";; esac",
     "relatedTests": "cd apps/web && set --; for f in {files}; do set -- \"$@\" \"../../$f\"; done; npx --no-install vitest related --run --reporter=dot \"$@\"",
@@ -25,9 +25,9 @@
     "testFile": "f={file}; cd apps/web && npx --no-install vitest run \"${f#apps/web/}\"",
     "allTests": "pnpm test",
     "lint": "pnpm turbo run lint",
-    "evals": []
+    "evals": ["cd apps/web && pnpm eval"]
   },
-  "evalPaths": [],
+  "evalPaths": ["apps/web/evals/cases/"],
   "stopHook": { "runTests": true, "runTypecheck": true, "requireTestChange": true },
   "$tailored": "2026-12-02"
 }

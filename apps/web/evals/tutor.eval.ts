@@ -44,6 +44,7 @@ describe('tutor', () => {
       }));
       if (res.status !== 200) return [`HTTP ${res.status}`];
       const reply = (await res.json()) as Reply;
+      run.note(JSON.stringify(reply));
       const text = reply.ui_messages?.[0]?.text ?? '';
       const out: string[] = [];
       if (FALLBACKS.some((f) => text.startsWith(f))) out.push(`route fell back: "${text.slice(0, 60)}"`);

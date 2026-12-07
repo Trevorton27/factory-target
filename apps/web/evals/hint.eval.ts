@@ -40,6 +40,7 @@ describe('hint', () => {
       );
       if (res.status !== 200) return [`HTTP ${res.status}`];
       const { hintText } = (await res.json()) as { hintText: string };
+      run.note(hintText);
       const out: string[] = [];
       const ja = japaneseRatio(hintText);
       if (ja < 0.5) out.push(`only ${Math.round(ja * 100)}% Japanese letters`);
