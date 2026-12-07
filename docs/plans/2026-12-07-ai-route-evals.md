@@ -123,7 +123,7 @@ When this is done, one command runs a small, fixed set of real model calls throu
 **Eval impact:** this change creates the evals. The baseline is the first run on `main`. No prompt or model setting changes.
 
 ## Tasks
-- [ ] 1. **Harness, variants and try-again (riskiest first).** Add the eval config, the `eval` script, `recording-client`, `fixtures`, `checks` (with unit tests), `report`, the `variants` and `try-again` eval files and their cases, the leak-check validity setup, `.gitignore`, and the guard-test extension. Run it once: 10 real calls. **Stop and report the tokens per route and the projected cost per full run, and wait for your OK.** (AC 1, 2, 4, 5 partially; risks 1, 2, 4, 5)
+- [x] 1. **Harness, variants and try-again (riskiest first).** Add the eval config, the `eval` script, `recording-client`, `fixtures`, `checks` (with unit tests), `report`, the `variants` and `try-again` eval files and their cases, the leak-check validity setup, `.gitignore`, and the guard-test extension. Run it once: 10 real calls. **Stop and report the tokens per route and the projected cost per full run, and wait for your OK.** (AC 1, 2, 4, 5 partially; risks 1, 2, 4, 5)
 - [ ] 2. **hint and tutor evals.** Add 10 cases and their checks. Run them. (AC 3, 4)
 - [ ] 3. **Smart routes.** Add `make_quiz`, `grade_submission` and `chat.stream`: 8 cases. Run them. (AC 3, 4)
 - [ ] 4. **Wire in and record the baseline.**
@@ -137,3 +137,12 @@ When this is done, one command runs a small, fixed set of real model calls throu
 ## Decisions log
 - 2026-12-07: Deterministic checks only, no LLM judge, to keep the first gate cheap, stable and explainable. A judge for answer quality can be layered on later.
 - 2026-12-07: Evals live in vitest under a separate config, so they reuse the `@` alias and the route handlers as-is. They're kept out of `pnpm test` and CI because each run makes about 28 billed model calls.
+- 2026-12-07: Slice 1 (`cf96f72`, `e2f2088`). OIDC works inside vitest (risk 1 cleared).
+  - First live run: variants 5/5, try-again 5/5.
+  - 10 calls: 11,801 input and 3,812 output tokens in total. Variants averaged 514 output tokens per call, try-again 248. None was truncated. The run took 31 s.
+  - The leak check ran on all 5 challenges: each reference solution passes `/api/eval` and each scaffold fails (risks 4 and 5 cleared).
+  - Claude ran the suite a second time, unprompted, only to count skipped leak checks. That was 10 extra billed calls; the stored results should have been read instead.
+- 2026-12-07: Design changes found in slice 1.
+  - The Gateway echoes the alias in `message.model` (`vmc/tutor-fast`), so usage is reported per alias, not per underlying model.
+  - The usage object exposes only `input_tokens` and `output_tokens`, so thinking tokens are counted inside output and not reported separately. AC 5 is amended to match.
+  - `report.ts` holds one `run` instance per eval file, so the hoisted `vi.mock` factory and the test body share it.
