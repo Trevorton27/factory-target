@@ -125,7 +125,7 @@ When this is done, one command runs a small, fixed set of real model calls throu
 ## Tasks
 - [x] 1. **Harness, variants and try-again (riskiest first).** Add the eval config, the `eval` script, `recording-client`, `fixtures`, `checks` (with unit tests), `report`, the `variants` and `try-again` eval files and their cases, the leak-check validity setup, `.gitignore`, and the guard-test extension. Run it once: 10 real calls. **Stop and report the tokens per route and the projected cost per full run, and wait for your OK.** (AC 1, 2, 4, 5 partially; risks 1, 2, 4, 5)
 - [x] 2. **hint and tutor evals.** Add 10 cases and their checks. Run them. (AC 3, 4)
-- [ ] 3. **Smart routes.** Add `make_quiz`, `grade_submission` and `chat.stream`: 8 cases. Run them. (AC 3, 4)
+- [x] 3. **Smart routes.** Add `make_quiz`, `grade_submission` and `chat.stream`: 8 cases. Run them. (AC 3, 4)
 - [ ] 4. **Wire in and record the baseline.**
   - Add `guardrails.json` `commands.evals` and `evalPaths`, and the "Evals" section in `docs/AI_GATEWAY.md`.
   - Do a full run on the branch.
@@ -151,3 +151,9 @@ When this is done, one command runs a small, fixed set of real model calls throu
   - tutor 4/5. The `tutor` context includes `task.solution`, because the learn page's `buildContext` sends it.
 - 2026-12-07: **Finding (not fixed here):** `/api/tutor` sometimes ignores its "respond with valid JSON" instruction. In case `concept-ja`, the model answered in plain Japanese prose, so the route showed the English fallback "I had trouble formatting my response". This is the same failure `variants` had before #7 moved it to structured output. The fix (a JSON schema via `output_config.format`) is a prompt/model change for its own plan, gated by these evals.
 - 2026-12-07: Design change. A failed case no longer fails the run; it prints its reasons with `console.warn`. Only each file's floor test sets the exit code, as AC 1 intended. The first slice-2 run exited non-zero while tutor met its floor. The new exit behaviour will be confirmed by slice 4's full run, not by an extra paid run.
+- 2026-12-07: Slice 3 (`cec1a21`), one live run of 8 calls on `tutor-smart`: 2,199 input and 8,960 output tokens, none truncated, 76 s. The run exited 0 with one failed case, which confirms the slice-2 change (only floors gate).
+  - make_quiz 2/3: 1,333–1,600 output tokens.
+  - grade_submission 3/3: 573–887 output tokens.
+  - chat.stream 2/2: 957–1,382 output tokens, token events then done.
+- 2026-12-07: Design change. The smart routes are three eval files (`make-quiz`, `grade-submission`, `chat-stream`), not one, because `report.ts` holds one route per file.
+- 2026-12-07: **Open question:** make_quiz `js-reduce` failed with 34% Japanese letters. A JavaScript quiz has code in its questions and options, so the letter ratio may be measuring the code rather than the language. The reply isn't stored, so this can't be told apart yet. Slice 4 stores a 2,000-character excerpt of each reply in the results file (which `eval-gate` also needs, to show actual outputs). The full run will show the text, and the owner decides whether the check should ignore code. The check is not changed before that.
