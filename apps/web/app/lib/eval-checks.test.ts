@@ -1,7 +1,7 @@
 // Unit tests for the deterministic checks and fixtures used by the evals in
 // apps/web/evals/. They run in `pnpm test`; the evals themselves don't.
 import { describe, it, expect } from 'vitest';
-import { japaneseRatio, longestCodeBlock, containsNormalized, starterToFiles, parseSSE } from '../../evals/lib/checks';
+import { japaneseRatio, foreignScriptChars, longestCodeBlock, containsNormalized, starterToFiles, parseSSE } from '../../evals/lib/checks';
 import { challengeFixture, solutionFiles, changedSolutionFiles, tutorTask } from '../../evals/lib/fixtures';
 
 describe('japaneseRatio', () => {
@@ -22,6 +22,19 @@ describe('japaneseRatio', () => {
   it('counts letters only, ignoring digits, spaces and punctuation', () => {
     // 4 Japanese letters, 4 Latin letters
     expect(japaneseRatio('見出し は Tags。123')).toBe(0.5);
+  });
+});
+
+describe('foreignScriptChars', () => {
+  it('finds the stray Hangul in the baseline css-color quiz', () => {
+    expect(foreignScriptChars('文字の色を変えるには「に스タイル」を使います')).toEqual(['스']);
+  });
+  it('finds none in Japanese, Latin, digits, punctuation or code', () => {
+    expect(foreignScriptChars('見出しは <h1> タグ、color: red; を使います。ステップ1 ー OK! ＡＢＣ')).toEqual([]);
+    expect(foreignScriptChars('答え:\n```js\nconst 한 = 1;\n```\n`가` は使いません')).toEqual([]);
+  });
+  it('lists each stray character once, in order of appearance', () => {
+    expect(foreignScriptChars('Привет 스스 мир')).toEqual(['П', 'р', 'и', 'в', 'е', 'т', '스', 'м']);
   });
 });
 

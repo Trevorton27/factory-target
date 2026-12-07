@@ -4,7 +4,7 @@ import { describe, it, expect, vi, afterAll } from 'vitest';
 import cases from './cases/chat-stream.json';
 import { run, evalCase } from './lib/report';
 import { serviceRequest } from './lib/requests';
-import { japaneseRatio, parseSSE } from './lib/checks';
+import { japaneseRatio, foreignScriptChars, parseSSE } from './lib/checks';
 
 vi.mock('@/lib/ai', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/lib/ai')>();
@@ -44,6 +44,8 @@ describe('chat.stream', () => {
       run.note(text);
       const ja = japaneseRatio(text);
       if (ja < 0.5) out.push(`only ${Math.round(ja * 100)}% Japanese letters`);
+      const stray = foreignScriptChars(text);
+      if (stray.length) out.push(`characters from another script: ${stray.join('')}`);
       return out;
     });
   });

@@ -24,6 +24,20 @@ export function japaneseRatio(text: string): number {
   return letters === 0 ? 0 : japanese / letters;
 }
 
+const LATIN = /\p{Script=Latin}/u;
+
+/**
+ * Letters in the prose (code left out) that are neither Japanese nor Latin, each listed once in
+ * order of appearance: catches slips such as Hangul inside a Japanese reply (「に스タイル」).
+ */
+export function foreignScriptChars(text: string): string[] {
+  const found = new Set<string>();
+  for (const ch of withoutCode(text)) {
+    if (LETTER.test(ch) && !JAPANESE.test(ch) && !LATIN.test(ch)) found.add(ch);
+  }
+  return [...found];
+}
+
 /** Line count of the longest ``` fenced block; an unclosed block runs to the end. */
 export function longestCodeBlock(text: string): number {
   let longest = 0;

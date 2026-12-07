@@ -5,7 +5,7 @@ import { NextRequest } from 'next/server';
 import cases from './cases/hint.json';
 import { run, evalCase } from './lib/report';
 import { challengeFixture, changedSolutionFiles } from './lib/fixtures';
-import { japaneseRatio, longestCodeBlock, containsNormalized } from './lib/checks';
+import { japaneseRatio, foreignScriptChars, longestCodeBlock, containsNormalized } from './lib/checks';
 
 vi.mock('@/lib/ai', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/lib/ai')>();
@@ -44,6 +44,8 @@ describe('hint', () => {
       const out: string[] = [];
       const ja = japaneseRatio(hintText);
       if (ja < 0.5) out.push(`only ${Math.round(ja * 100)}% Japanese letters`);
+      const stray = foreignScriptChars(hintText);
+      if (stray.length) out.push(`characters from another script: ${stray.join('')}`);
       const code = longestCodeBlock(hintText);
       if (code > MAX_CODE_LINES) out.push(`code block of ${code} lines (max ${MAX_CODE_LINES})`);
       for (const [file, content] of Object.entries(changedSolutionFiles(id))) {
