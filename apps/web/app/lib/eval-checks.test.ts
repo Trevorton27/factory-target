@@ -1,7 +1,7 @@
 // Unit tests for the deterministic checks and fixtures used by the evals in
 // apps/web/evals/. They run in `pnpm test`; the evals themselves don't.
 import { describe, it, expect } from 'vitest';
-import { japaneseRatio, longestCodeBlock, containsNormalized, starterToFiles } from '../../evals/lib/checks';
+import { japaneseRatio, longestCodeBlock, containsNormalized, starterToFiles, parseSSE } from '../../evals/lib/checks';
 import { challengeFixture, solutionFiles, changedSolutionFiles, tutorTask } from '../../evals/lib/fixtures';
 
 describe('japaneseRatio', () => {
@@ -88,5 +88,19 @@ describe('tutorTask', () => {
     const task = tutorTask('html-001');
     expect(task).toEqual(expect.objectContaining({ id: 'html-001', title: 'Headings 101', tests: expect.any(Array), hints: expect.any(Array) }));
     expect(task.solution).toEqual(solutionFiles('html-001'));
+  });
+});
+
+describe('parseSSE', () => {
+  it('splits an event stream into events with parsed JSON data, in order', () => {
+    const body = 'event: token\ndata: {"text":"こん"}\n\nevent: token\ndata: {"text":"にちは"}\n\nevent: done\ndata: {"ok":true}\n\n';
+    expect(parseSSE(body)).toEqual([
+      { event: 'token', data: { text: 'こん' } },
+      { event: 'token', data: { text: 'にちは' } },
+      { event: 'done', data: { ok: true } },
+    ]);
+  });
+  it('returns no events for an empty body', () => {
+    expect(parseSSE('')).toEqual([]);
   });
 });

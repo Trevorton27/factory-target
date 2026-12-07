@@ -43,3 +43,15 @@ export function containsNormalized(haystack: string, needle: string): boolean {
 export function starterToFiles(starter: { html?: string; css?: string; js?: string }): Record<string, string> {
   return { 'index.html': starter.html ?? '', 'style.css': starter.css ?? '', 'script.js': starter.js ?? '' };
 }
+
+/** Parses a server-sent event stream written by app/lib/sse.ts (`event:` + one JSON `data:` line). */
+export function parseSSE(body: string): { event: string; data: unknown }[] {
+  return body
+    .split('\n\n')
+    .filter((block) => block.trim())
+    .map((block) => {
+      const event = /^event: (.*)$/m.exec(block)?.[1] ?? 'message';
+      const data = /^data: (.*)$/m.exec(block)?.[1];
+      return { event, data: data === undefined ? null : JSON.parse(data) };
+    });
+}
