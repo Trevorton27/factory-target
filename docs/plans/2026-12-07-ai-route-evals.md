@@ -126,7 +126,7 @@ When this is done, one command runs a small, fixed set of real model calls throu
 - [x] 1. **Harness, variants and try-again (riskiest first).** Add the eval config, the `eval` script, `recording-client`, `fixtures`, `checks` (with unit tests), `report`, the `variants` and `try-again` eval files and their cases, the leak-check validity setup, `.gitignore`, and the guard-test extension. Run it once: 10 real calls. **Stop and report the tokens per route and the projected cost per full run, and wait for your OK.** (AC 1, 2, 4, 5 partially; risks 1, 2, 4, 5)
 - [x] 2. **hint and tutor evals.** Add 10 cases and their checks. Run them. (AC 3, 4)
 - [x] 3. **Smart routes.** Add `make_quiz`, `grade_submission` and `chat.stream`: 8 cases. Run them. (AC 3, 4)
-- [ ] 4. **Wire in and record the baseline.**
+- [x] 4. **Wire in and record the baseline.**
   - Add `guardrails.json` `commands.evals` and `evalPaths`, and the "Evals" section in `docs/AI_GATEWAY.md`.
   - Do a full run on the branch.
   - Hand you the baseline rows to paste.
@@ -157,3 +157,13 @@ When this is done, one command runs a small, fixed set of real model calls throu
   - chat.stream 2/2: 957–1,382 output tokens, token events then done.
 - 2026-12-07: Design change. The smart routes are three eval files (`make-quiz`, `grade-submission`, `chat-stream`), not one, because `report.ts` holds one route per file.
 - 2026-12-07: **Open question:** make_quiz `js-reduce` failed with 34% Japanese letters. A JavaScript quiz has code in its questions and options, so the letter ratio may be measuring the code rather than the language. The reply isn't stored, so this can't be told apart yet. Slice 4 stores a 2,000-character excerpt of each reply in the results file (which `eval-gate` also needs, to show actual outputs). The full run will show the text, and the owner decides whether the check should ignore code. The check is not changed before that.
+- 2026-12-07: Design change. `guard-edits` protects `protectedPaths`, not `evalPaths`, so `apps/web/evals/cases/` is in both. `evalPaths` names the eval data; `protectedPaths` makes edits ask the owner.
+- 2026-12-07: Slice 4 full run at `22854a9`: 28 calls, 29,051 input and 17,574 output tokens, none truncated, 140 s, exit 1.
+  - `tutor-fast`: 20 calls, 26,852 input and 8,369 output tokens.
+  - `tutor-smart`: 8 calls, 2,199 input and 9,205 output tokens.
+  - Results: variants 5/5, try-again 5/5, hint 5/5, tutor **3/5 (below its floor of 4)**, make_quiz 2/3, grade_submission 3/3, chat.stream 2/2.
+- 2026-12-07: **Owner chose option A.**
+  - (a) `japaneseRatio` now skips fenced and inline code, and counts ー (U+30FC, Script=Common) as Japanese (`9b5e9fd`). The failing make_quiz `js-reduce` reply is valid Japanese with JavaScript code blocks; it scored 36% only because the code was counted.
+  - Re-scored offline with no new calls: every stored reply was shorter than the 2,000-character excerpt, so the full text was checked. js-reduce is now 78% Japanese and passes, so make_quiz is 3/3; no other case changed.
+  - (b) The tutor floor stays at 4/5 and the baseline records tutor 3/5. The eval stays red on tutor until the JSON-format fix lands in its own plan.
+  - Tutor fallbacks across both runs: 3 of 10, all on Japanese questions (`concept-ja`, `asks-for-answer-ja`, `check-my-code-ja`).
