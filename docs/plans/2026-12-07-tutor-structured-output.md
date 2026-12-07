@@ -95,7 +95,7 @@ export function toTutorResponse(reply: ModelTutorReply): TutorResponse; // array
 Slice 3 makes no calls. Each run is announced before it starts.
 
 ## Tasks
-- [ ] 1. **Schema, route and prompt (riskiest first).**
+- [x] 1. **Schema, route and prompt (riskiest first).**
   - Add `schema.ts` and its tests.
   - Route: `format`, text-only parse, the conversion, and `warn` on a failed parse. Add the routing tests.
   - Prompt format section and examples.
@@ -111,3 +111,5 @@ Slice 3 makes no calls. Each run is announced before it starts.
 
 ## Decisions log
 - 2026-12-07: The schema uses the documented structured-output subset only (`anyOf`, `const`, `enum`, `additionalProperties: false` on every object; no `minLength`, `maxItems` or recursion), per the Claude API structured-outputs reference. `write_files.files` becomes an array of `{ path, content }` and is converted back to a map, as `variants` does for `scaffold_overrides`, because a map with arbitrary keys can't be expressed with `additionalProperties: false`.
+- 2026-12-07: `MASTER_PROMPT` moved from `route.ts` to `schema.ts` and is exported from there, because a Next.js route file may export only handlers and route config. Its text is unchanged apart from the format section and the three examples (AC 5).
+- 2026-12-07: Slice 1 (`fa718a2`), one live `tutor` run: **5/5, 0 fallbacks**, both previously failing Japanese cases (`asks-for-answer-ja`, `check-my-code-ja`) now answer in Japanese JSON. 5 calls, 20,379 input and 1,333 output tokens, none truncated, 2.2–4.3 s per call. **Cost finding:** input is about 3.9–4.3k tokens per tutor call, against roughly 1.3k per fast-route call in the baseline, so the schema adds about 2.7k input tokens to every tutor request. Output tokens fell (123–680 vs 283–574). Accepted for now because the route was failing its floor; if the cost matters, prompt caching is the first lever to evaluate (not measured here).
