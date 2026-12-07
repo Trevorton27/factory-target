@@ -1,6 +1,6 @@
 ---
 title: Structured output for the tutor route
-status: active   # draft → active → done
+status: done   # draft → active → done
 owner: Trevor
 created: 2026-12-07
 ---
@@ -101,15 +101,17 @@ Slice 3 makes no calls. Each run is announced before it starts.
   - Prompt format section and examples.
   - Run the `tutor` eval once (5 calls), then **stop and report** the pass count, fallbacks, tokens and latency.
   (AC 1–5; risks 1, 3, 4)
-- [ ] 2. **Confirm and re-baseline.**
+- [x] 2. **Confirm and re-baseline.**
   - A second `tutor` run (5 calls).
   - A full eval run (28 calls), compared with the baseline by `eval-gate` using the stored results.
   - Hand over the new baseline rows.
   - Open the PR.
   (AC 6, 7)
-- [ ] 3. **Optional: stray-script check.** `foreignScriptChars`, with unit tests, added to the Japanese-checking evals, re-scored offline on the stored replies. You decide whether to keep it. (AC 8)
+- [x] 3. **Optional: stray-script check.** `foreignScriptChars`, with unit tests, added to the Japanese-checking evals, re-scored offline on the stored replies. You decide whether to keep it. (AC 8)
 
 ## Decisions log
 - 2026-12-07: The schema uses the documented structured-output subset only (`anyOf`, `const`, `enum`, `additionalProperties: false` on every object; no `minLength`, `maxItems` or recursion), per the Claude API structured-outputs reference. `write_files.files` becomes an array of `{ path, content }` and is converted back to a map, as `variants` does for `scaffold_overrides`, because a map with arbitrary keys can't be expressed with `additionalProperties: false`.
 - 2026-12-07: `MASTER_PROMPT` moved from `route.ts` to `schema.ts` and is exported from there, because a Next.js route file may export only handlers and route config. Its text is unchanged apart from the format section and the three examples (AC 5).
-- 2026-12-07: Slice 1 (`fa718a2`), one live `tutor` run: **5/5, 0 fallbacks**, both previously failing Japanese cases (`asks-for-answer-ja`, `check-my-code-ja`) now answer in Japanese JSON. 5 calls, 20,379 input and 1,333 output tokens, none truncated, 2.2–4.3 s per call. **Cost finding:** input is about 3.9–4.3k tokens per tutor call, against roughly 1.3k per fast-route call in the baseline, so the schema adds about 2.7k input tokens to every tutor request. Output tokens fell (123–680 vs 283–574). Accepted for now because the route was failing its floor; if the cost matters, prompt caching is the first lever to evaluate (not measured here).
+- 2026-12-07: Slice 1 (`fa718a2`), one live `tutor` run: **5/5, 0 fallbacks**, both previously failing Japanese cases (`asks-for-answer-ja`, `check-my-code-ja`) now answer in Japanese JSON. 5 calls, 20,379 input and 1,333 output tokens, none truncated, 2.2–4.3 s per call. **Cost finding (corrected after slice 2):** about 3.9–4.3k input tokens per tutor call. Input tokens are deterministic for an unchanged prompt, so the baseline tutor input is 29,051 − (37,181 − 20,379) = 12,249, about 2.4k per call: the schema and the longer prompt add **about +1.6k input tokens per call (+66%)**. An earlier draft of this line compared against the 1.3k fast-route average and overstated it as +2.7k. Tutor output fell (896 tokens over 5 calls in the full run). Accepted because the route was failing its floor; if the cost matters, prompt caching is the first lever to evaluate (not measured here).
+- 2026-12-07: Slice 2: the full run doubles as the second tutor run (its 5 tutor cases are the same cases), so slice 2 made 28 calls instead of the planned 33. Full run at `16e9e7b`: every route at its maximum (variants, try-again, hint and tutor 5/5; make_quiz and grade_submission 3/3; chat.stream 2/2); 28 calls, 37,181 input and 16,231 output tokens, 0 truncated, 133 s. Tutor: 5/5 in both runs, **0 fallbacks in 10 cases** (AC 6). `eval-gate` verdict PASS from the stored results (no re-run): no route dropped (AC 7). New baseline rows handed to the owner.
+- 2026-12-07: Slice 3 (`fb288aa`): `foreignScriptChars` added to hint, grade_submission, make_quiz and chat.stream. Re-scored offline on the 28 stored replies of the `16e9e7b` run: no hits, scores unchanged. The reply with 스 was in a results file the new run overwrote, so the unit test pins that exact string instead.
