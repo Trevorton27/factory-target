@@ -1,6 +1,6 @@
 ---
 title: Auth on AI routes (service-token 401s, session checks)
-status: active   # draft → active → done
+status: done   # draft → active → done
 owner: Trevor
 created: 2026-12-07
 ---
@@ -110,3 +110,4 @@ if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 }
   - `tutor` signed in: 200 in 5.8 s with a real tutor reply (runtime log request `ppnkr-1796619365353-63b6113f37bb`).
   - `hint` signed in: 404 "Not found", 1.1 s. It passed the session check; `html-001` isn't a `Challenge` row. No UI page calls `hint` today (`ChallengeHelper` is unused).
   - `tutor` in a signed-out window with cookie `__Secure-better-auth.session_token=junk.junk`: 401 `{"error":"Unauthorized"}`. better-auth 1.7.29's `getSessionCookie` accepts any value under that name, so the middleware let it through and the 401 came from the route's `getSessionUserId` check.
+- 2026-12-09: Status set to `done`. Every task is ticked and the work merged as #10 (`1032451`). Checked on `main` at `3548d48`: `session-guard.test.ts` and `service-token-guard.test.ts` pass (19 cases covering AC 1, 3 and 4).

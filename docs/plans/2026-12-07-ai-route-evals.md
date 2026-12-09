@@ -1,6 +1,6 @@
 ---
 title: Minimal eval set for the AI routes
-status: active   # draft → active → done
+status: done   # draft → active → done
 owner: Trevor
 created: 2026-12-07
 ---
@@ -167,3 +167,4 @@ When this is done, one command runs a small, fixed set of real model calls throu
   - Re-scored offline with no new calls: every stored reply was shorter than the 2,000-character excerpt, so the full text was checked. js-reduce is now 78% Japanese and passes, so make_quiz is 3/3; no other case changed.
   - (b) The tutor floor stays at 4/5 and the baseline records tutor 3/5. The eval stays red on tutor until the JSON-format fix lands in its own plan.
   - Tutor fallbacks across both runs: 3 of 10, all on Japanese questions (`concept-ja`, `asks-for-answer-ja`, `check-my-code-ja`).
+- 2026-12-09: Status set to `done`. Every task is ticked and the work merged as #11 (`d958eab`). The tutor floor failure recorded above was fixed by #13 and #14 (plan `2026-12-07-tutor-structured-output.md`: tutor 5/5 in two runs, 0 fallbacks). `docs/evals/baseline.md` still shows the 2026-12-07 tutor row at 3/5: the new rows were handed to the owner and haven't been pasted, and only the owner updates the baseline.
