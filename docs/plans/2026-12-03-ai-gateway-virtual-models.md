@@ -1,6 +1,6 @@
 ---
 title: Route model calls through AI Gateway virtual models
-status: active   # draft → active → done
+status: done   # draft → active → done
 owner: Trevor
 created: 2026-12-03
 ---
@@ -177,3 +177,4 @@ All four ids were confirmed in the live Gateway catalog on 2026-12-03 with `list
 - 2026-12-03: Env cleanup (Trevor's go). `vercel env ls` for production, preview and development (names only): none of `ANTHROPIC_API_KEY`, `MODEL_FAST`, `MODEL_SMART`, `CLAUDE_MODEL` exists in any environment, so no `vercel env rm` was run. The Preview checks in slices 6 and 7 succeeded without them.
 - 2026-12-03: Slice 8 docs (`835f6d7`): new `docs/AI_GATEWAY.md`; README and `docs/SETUP.md` no longer mention the old vars; deployment docs carry a superseded banner, and their "add ANTHROPIC_API_KEY" checklist items now say no model env var is needed. Local OIDC verified against `@vercel/oidc` 5.0.0's `findRootDir`, which walks up from `cwd` to the first `.vercel`, so `pnpm dev` in `apps/web` finds the repo-root link. `apps/web/.env.example` has Trevor's own uncommitted edits; Claude can't read or write it (deny rule) and handed over the lines instead.
 - 2026-12-03: Slice 8 done. Trevor committed his `apps/web/.env.example` edit as `5c50087` (1 line changed; Claude didn't read the file, per the deny rule). Trevor asked whether BYOK removes the need for `AI_GATEWAY_API_KEY`: BYOK is Gateway -> Anthropic, the key/OIDC is app -> Gateway; OIDC covers Vercel and linked local dev, so the key stays optional and documented only. PR checks pass on `5c50087`; PR marked ready for review. Merge is Trevor's.
+- 2026-12-09: Status set to `done`. Every task is ticked and the work merged as #7 (`6b10c10`). The two follow-ups noted above are closed on `main`: the service-token 500 and the missing session checks on `hint`, `try-again` and `tutor` were fixed by #10 (`1032451`, plan `2026-12-07-ai-route-auth.md`). The `scripts/enhance-tasks-with-ai.ts` question was settled by #12 (`71f0666`), which moved the last script onto the Gateway client.
