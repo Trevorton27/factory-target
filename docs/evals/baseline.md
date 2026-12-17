@@ -12,3 +12,11 @@ The last accepted eval results. The `eval-gate` agent compares new runs against 
 | 2026-12-07 | 22854a9 | grade_submission | 3/3 | Floor 2. First run. |
 | 2026-12-07 | 22854a9 | chat.stream | 2/2 | Floor 1. First run. |
 | 2026-12-07 | 22854a9 | tokens (full run) | 29,051 in / 17,574 out | 28 calls (tutor-fast 20, tutor-smart 8), 0 truncated, 140 s. |
+| 2026-12-07 | 16e9e7b | variants | 5/5 | Floor 4. |
+| 2026-12-07 | 16e9e7b | try-again | 5/5 | Floor 4. |
+| 2026-12-07 | 16e9e7b | hint | 5/5 | Floor 4. |
+| 2026-12-07 | 16e9e7b | tutor | 5/5 | Floor 4. Structured output (#13/#14); 0 fallbacks in 10 cases over two runs. |
+| 2026-12-07 | 16e9e7b | make_quiz | 3/3 | Floor 2. |
+| 2026-12-07 | 16e9e7b | grade_submission | 3/3 | Floor 2. |
+| 2026-12-07 | 16e9e7b | chat.stream | 2/2 | Floor 1. |
+| 2026-12-07 | 16e9e7b | tokens (full run) | 37,181 in / 16,231 out | 28 calls, 0 truncated, 133 s. Tutor input about +1.6k tokens per call from the schema. |
