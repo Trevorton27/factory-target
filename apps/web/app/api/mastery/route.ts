@@ -13,10 +13,10 @@ function updateMasteryScore(currentScore: number, success: boolean): number {
   const expected = 0.5; // Neutral expectation
   const actual = success ? 1 : 0;
   const delta = K_FACTOR * (actual - expected);
-  const newScore = currentScore + delta;
+  const newScore = Math.max(MIN_MASTERY, Math.min(MAX_MASTERY, currentScore)) + delta;
   
   // Clamp to valid range
-  return Math.max(MIN_MASTERY, Math.min(MAX_MASTERY, newScore));
+  return newScore;
 }
 
 export async function POST(req: NextRequest) {
